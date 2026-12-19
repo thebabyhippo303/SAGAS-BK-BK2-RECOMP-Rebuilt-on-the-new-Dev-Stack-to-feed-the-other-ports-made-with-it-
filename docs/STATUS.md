@@ -52,6 +52,7 @@
   with "Press START" in the game window; 565 typed draws in the first 900 fields,
   zero FIFO bytes, no hang report. Budokai 1 and 2 re-run after the change: the
   same 2,119 and 32,159 draws, no stop. Direct host starts, quick tests, not proof.
+- Eye of Providence 0.1.6 pinned in `scripts/build_eop.sh` (tag commit `d5b8fdf`). Budokai 1 sampled its shadow map, a half-size copy, as a texture twice that size; 0.1.5 stretched the copy over it, so the fighters' shadows came out twice as large and far from them. On 0.1.6, from a save state in the cutscene before the Raditz fight, each fighter's shadow is at his feet. Direct host start, quick test.
 
 ## Not done yet
 
