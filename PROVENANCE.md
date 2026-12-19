@@ -17,6 +17,14 @@ Everything in this repository is GPL-3.0-only unless a file says otherwise.
 - **Not carried over:** that port's lift profile, its Direct GX descriptor,
   its disc identity and its screenshots, which belong to that game.
 
+## Hashi
+
+`third_party/hashi` holds Hashi components (`gc-dev`: memory card, DTK, SRAM;
+`gc-cheats`). Upstream, https://github.com/thebabyhippo303/hashi-lib, is now
+licensed GPL-3.0 (its `LICENSE` at `5759a7031c9cbeef36b8af0333ca1bca4ca06981`,
+copied to `third_party/hashi/LICENSE`); its source files still carry the MIT SPDX
+header they had, as the copies here do.
+
 ## From the Nimbus 2.4 GameCube host (same owner)
 
 Adapted into `host/gc_host.cpp` and released here under GPL-3.0-only, so that
