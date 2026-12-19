@@ -27,6 +27,9 @@ ROOT = Path(__file__).resolve().parents[1]
 WORK = Path(os.environ.get("SBK_WORK") or ROOT.parent / "work")
 sys.path.insert(0, str(ROOT / "scripts"))
 import sbkdisc  # noqa: E402
+import run as sbkrun  # noqa: E402  (the host, renderer and core a game start uses, any system)
+
+WINDOWS = os.name == "nt"
 
 SETTINGS = WORK / "launcher-settings.json"
 EOP_USER = WORK / "eop" / "user"
@@ -93,6 +96,8 @@ def save_settings(s):
 
 
 def find_eop():
+    if WINDOWS:
+        return sbkrun.renderer_library(WORK)
     cands = [os.environ.get("EOP_LIB", ""),
              # the newest downloaded release first (version order: 0.1.10 after 0.1.9)
              *sorted(map(str, WORK.glob("eye-of-providence-*-linux-x86_64/lib/libsagas_live_graphics.so")),
@@ -110,6 +115,8 @@ def core_symbols_ok(core):
     key = (str(core), core.stat().st_mtime)
     if key not in _core_cache:
         try:
+            if WINDOWS:
+                raise OSError("no nm")
             out = subprocess.run(["nm", "-D", "--defined-only", str(core)], capture_output=True, text=True).stdout
             names = {line.split()[-1] for line in out.splitlines() if line.split()}
             _core_cache[key] = "nimbus_gx_stream" in names
@@ -121,7 +128,7 @@ def core_symbols_ok(core):
 def find_core(gid):
     """(core, kind) for a game, as run.sh picks it: a core you supplied, else a Nimbus Lifter lift."""
     for kind, d in (("supplied", WORK / gid / "core"), ("lift", WORK / gid / "ppc" / "native")):
-        cores = sorted(d.glob("*.so"))
+        cores = sorted(d.glob("*.dll" if WINDOWS and kind == "supplied" else "*.so"))
         if cores:
             return (cores[0], kind) if core_symbols_ok(cores[0]) else (None, "stale")
     return None, None
@@ -137,8 +144,9 @@ def lift_optimization(gid):
 
 def renderer_name(lib):
     for part in lib.parts:
-        if part.startswith("eye-of-providence-") and part.endswith("-linux-x86_64"):
-            return f"Eye of Providence {part[len('eye-of-providence-'):-len('-linux-x86_64')]} (release)"
+        for plat in ("-linux-x86_64", "-windows-x86_64"):
+            if part.startswith("eye-of-providence-") and part.endswith(plat):
+                return f"Eye of Providence {part[len('eye-of-providence-'):-len(plat)]} (release)"
     return f"Eye of Providence (local build: {lib.parents[5].name if len(lib.parents) > 5 else lib.parent})"
 
 
@@ -163,7 +171,7 @@ def status(settings):
     disc_ok, disc_msg = check_disc(disc)
     if disc_ok and disc_game(disc) != gid:
         disc_ok, disc_msg = False, f"that disc is {disc_game(disc)}, not {SHORT[gid]} ({gid})"
-    host = ROOT / "build" / "sbk-gc"
+    host = sbkrun.host_program() or ROOT / "build" / "sbk-gc"
     (core, kind), eop = find_core(gid), find_eop()
     opt = lift_optimization(gid)
     if core and kind == "supplied":
@@ -180,7 +188,8 @@ def status(settings):
     return {
         "disc": (disc_ok, disc_msg),
         "renderer": (eop is not None, renderer_name(eop) if eop else "Eye of Providence not installed (Set up)"),
-        "host": (host.is_file(), "built" if host.is_file() else "not built (Set up)"),
+        "host": (host.is_file(), ("built" if host.parent.name == "build" else "included") if host.is_file()
+                 else "not built (Set up)"),
         "game": game,
     }
 
@@ -217,7 +226,12 @@ def check_main():
 
 
 def gui_main():
-    import gi
+    try:
+        import gi
+    except ImportError:  # no GTK (Windows): the same window drawn with Tk
+        sys.path.insert(0, str(Path(__file__).resolve().parent))  # (python -I leaves this folder out)
+        import launcher_tk
+        return launcher_tk.main(sys.modules[__name__])
     gi.require_version("Gtk", "3.0")
     gi.require_version("GdkPixbuf", "2.0")
     from gi.repository import GdkPixbuf, GLib, Gtk, Gdk
