@@ -74,7 +74,12 @@
   intro movie with controller 1's START, Load Game ("Data successfully loaded."), the Main Menu, Dueling, 1P vs 2P;
   at Select Characters controller 2 moved only the 2P cursor (Goku to Gohan), each player confirmed his own
   fighter, and in the fight on the island at 60 FPS controller 2 walked Gohan to Goku and controller 1 walked Goku
-  back. With plain PLAY a controller did not reach the game in an earlier run; not looked into.
+  back. Budokai the same way: Load Game, Duel, 1P vs 2P; controller 2 moved only the 2P cursor (Krillin to Tien),
+  each player confirmed his own fighter, and in the fight against Tien at 60 FPS controller 2 walked Tien to Goku and
+  controller 1 walked Goku back. Sagas: Play Sagas, Normal, Two Players, "The Arrival"; "Player 2 Press START to
+  Enter" answered with controller 2's START, then Goku and Piccolo in the field together at the game's 30 FPS, each
+  with his own health bars: controller 2's stick ran Piccolo right while Goku stood, then controller 1's ran Goku
+  after him. With plain PLAY a controller did not reach the game in an earlier run; not looked into yet.
 
 ## Not done yet
 
