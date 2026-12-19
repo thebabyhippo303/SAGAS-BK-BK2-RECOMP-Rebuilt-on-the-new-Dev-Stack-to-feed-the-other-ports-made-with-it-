@@ -94,8 +94,12 @@
   host's empty card, New Game created the save in both ("Save data successfully created."; the joiner's own card
   unchanged, byte for byte), Dueling, 1P vs 2P, each device's input moved only its own player's cursor, and in the
   fight on the island the joiner's player 2 walked up to player 1, the same on both screens, 14,399 fields in step.
-  Stopping the joiner ended the host's game with "The other player left." shown in its launcher. Not yet: two
-  separate machines, Budokai and Sagas over LAN, Windows and Android.
+  Stopping the joiner ended the host's game with "The other player left." shown in its launcher. Budokai and
+  Sagas, quick tests (two hosts started directly on the laptop): Budokai in step for 60 memory checks through its
+  title and demo; Sagas from power-on through Play Sagas, Normal, Two Players and "The Arrival", where the
+  joiner's START entered Piccolo ("Player 2 Press START to Enter") and in the field the joiner's controller ran
+  Piccolo while Goku stood, the same on both screens, 7,199 fields in step. Not yet: two separate machines, a
+  Budokai fight over LAN, Windows and Android.
 - With a controller on port 1, the keyboard's stick (arrow keys) does not reach the game: Eye of Providence takes
   the controller's stick values for that port in place of the keyboard's (buttons from both count). The D-pad keys
   and the controller's stick work.
