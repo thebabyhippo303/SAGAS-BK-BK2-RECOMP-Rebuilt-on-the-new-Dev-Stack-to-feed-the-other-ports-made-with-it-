@@ -21,7 +21,8 @@ target_compile_options(hashi_gc_cheats PRIVATE -Wall -Wextra -Wno-unused-paramet
 add_executable(sbk-gc
   host/gc_ax.cpp
   host/gc_host.cpp
-  host/gc_disc.cpp)
+  host/gc_disc.cpp
+  host/gc_lan.cpp)
 target_include_directories(sbk-gc PRIVATE host)
 target_link_libraries(sbk-gc PRIVATE hashi_gc_dev hashi_gc_cheats dl pthread m)
 target_compile_options(sbk-gc PRIVATE -Wall -Wextra -Wno-unused-parameter -Wno-unused-function)

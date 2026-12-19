@@ -28,6 +28,31 @@ accesses fault into the host, and the answers to the system instructions those
 cores hand back. The same core recipes then move into the Nimbus Lifter, so a
 core you lift yourself gets them.
 
+## Playing together
+
+- **LOCAL 2 PLAYERS** (launcher, under PLAY): two people, one screen. Controller 1
+  is player 1 and controller 2 is player 2; with one controller the keyboard is
+  player 2. Choose the game's own two-player mode in its menus (1P vs 2P in
+  Budokai and Budokai 2, Two Players in Sagas).
+- **HOST ON LAN / JOIN ON LAN**: two devices on the same local network, each
+  with its own screen. The host is player 1 and the joiner player 2. The joiner
+  needs no address: the host announces itself on the network and JOIN ON LAN
+  takes the first host of the same game. Both devices need the same disc dump,
+  the same core and the same version of this port; the host refuses a joiner
+  that differs and says why. The joiner plays on a copy of the host's memory
+  card, so its own card is not used or changed.
+
+  How it works (`host/gc_lan.cpp`): both devices run the same game from
+  power-on in lockstep. At the start of every video field each device sends
+  its own pad for that field plus 3 (the input delay), repeating the last 16
+  fields in every packet so a lost packet costs nothing, and the field waits
+  until the other device's pad is there. A hash of main memory is compared
+  every 60 fields; if the two games ever differ the session ends with
+  "DESYNC". Save states are off during a session, and the depth reads some
+  games make from the picture are answered 0 on both devices. UDP port 52370
+  carries the game and 52371 the host's announcements; a firewall must let
+  both through on the local network. Nothing is sent beyond it.
+
 ## No game code or assets are in this repository
 
 You need your own discs of the USA releases. Everything made from a disc

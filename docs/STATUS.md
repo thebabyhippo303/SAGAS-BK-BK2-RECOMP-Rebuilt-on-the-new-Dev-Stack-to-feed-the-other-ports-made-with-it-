@@ -84,8 +84,23 @@
   window a program opens gets no focus until it receives a key; after one key, controller 1's START took Budokai 2
   from Press START to New Game / Load Game under plain PLAY.
 
+- LAN play: HOST ON LAN and JOIN ON LAN in the launcher, input lockstep in the host (`host/gc_lan.cpp`; README,
+  "Playing together"). Quick test first, two hosts started directly on one laptop: Budokai 2 found the host, the
+  card arrived (2 MiB), and the two games stayed in step for 17,329 fields (4.8 minutes, 240 memory hash checks)
+  from power-on through Load Game, Dueling, 1P vs 2P, the character select (the joiner's controller moved only the
+  2P cursor) and the fight (the joiner walked Gohan to Goku); closing one ended the other with "The other player
+  left." Then through the launcher: two launchers on the same laptop (the second with its own work folder), HOST ON
+  LAN in one and JOIN ON LAN in the other; the joiner found the host by name, both started from power-on on the
+  host's empty card, New Game created the save in both ("Save data successfully created."; the joiner's own card
+  unchanged, byte for byte), Dueling, 1P vs 2P, each device's input moved only its own player's cursor, and in the
+  fight on the island the joiner's player 2 walked up to player 1, the same on both screens, 14,399 fields in step.
+  Stopping the joiner ended the host's game with "The other player left." shown in its launcher. Not yet: two
+  separate machines, Budokai and Sagas over LAN, Windows and Android.
+- With a controller on port 1, the keyboard's stick (arrow keys) does not reach the game: Eye of Providence takes
+  the controller's stick values for that port in place of the keyboard's (buttons from both count). The D-pad keys
+  and the controller's stick work.
+
 ## Not done yet
 
-Menus and a fight in each of the three games, with input; the launcher for
-three games; split screen and LAN play; Windows and Android; lifting the cores
-with the Nimbus Lifter.
+LAN play between two machines, and Budokai and Sagas over LAN; Windows and
+Android; lifting the cores with the Nimbus Lifter.

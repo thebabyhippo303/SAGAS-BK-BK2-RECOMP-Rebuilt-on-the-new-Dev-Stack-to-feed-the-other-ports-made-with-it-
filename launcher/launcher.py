@@ -16,6 +16,7 @@ changes the same files.
 import json
 import re
 import os
+import socket
 import subprocess
 import sys
 import threading
@@ -51,6 +52,10 @@ CONTROLS = [
     ("F3", "Performance overlay"),
     ("F11", "Full screen"),
 ]
+LAN_HOST_TIP = ("Play with someone on your local network: they choose JOIN ON LAN with the same game and disc. "
+                "You are player 1, and the other player plays on a copy of your memory card.")
+LAN_JOIN_TIP = ("Join a game hosted on your local network with HOST ON LAN. You are player 2; your own memory "
+                "card is not used or changed.")
 LOCAL2_TIP = ("Two players in one window. Controller 1 is player 1 and controller 2 is player 2; with one "
               "controller the keyboard is player 2. Choose the game's two-player mode in its menus.")
 
@@ -239,6 +244,8 @@ def gui_main():
             self.set_position(Gtk.WindowPosition.CENTER)
             self.settings = load_settings()
             self.proc = None
+            self.lan_mode = None  # "host" / "join" while a LAN game runs
+            self.lan_stopped = False  # STOP LAN GAME was pressed
             self.log_path = None
             outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin=18)
             self.add(outer)
@@ -278,6 +285,15 @@ def gui_main():
             plays = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
             plays.pack_start(self.play_btn, False, False, 0)
             plays.pack_start(self.local2_btn, False, False, 0)
+            lan = Gtk.Box(spacing=6, homogeneous=True)
+            self.lan_host_btn = Gtk.Button(label="HOST ON LAN")
+            self.lan_join_btn = Gtk.Button(label="JOIN ON LAN")
+            for b, tip, cb in ((self.lan_host_btn, LAN_HOST_TIP, self.on_lan_host), (self.lan_join_btn, LAN_JOIN_TIP, self.on_lan_join)):
+                b.get_style_context().add_class("ghost")
+                b.set_tooltip_text(tip)
+                b.connect("clicked", cb)
+                lan.pack_start(b, True, True, 0)
+            plays.pack_start(lan, False, False, 0)
             head.pack_end(plays, False, False, 0)
             outer.pack_start(head, False, False, 0)
 
@@ -393,6 +409,11 @@ def gui_main():
                 ctx.add_class("ok" if ok else "bad")
             self.play_btn.set_sensitive(all(ok for ok, _ in st.values()) and self.proc is None)
             self.local2_btn.set_sensitive(self.play_btn.get_sensitive())
+            self.lan_join_btn.set_sensitive(self.play_btn.get_sensitive())
+            # While a LAN game runs (or waits for its player) the host button stops it.
+            lan_running = self.proc is not None and self.lan_mode is not None
+            self.lan_host_btn.set_label("STOP LAN GAME" if lan_running else "HOST ON LAN")
+            self.lan_host_btn.set_sensitive(lan_running or self.play_btn.get_sensitive())
             for b in self.game_btns.values():
                 b.set_sensitive(self.proc is None)
             disc = self.disc()
@@ -481,7 +502,17 @@ def gui_main():
                 self.refresh()
             self.run_logged("Setting up", argv, done)
 
-        def on_play(self, _b, local2=False):
+        def on_lan_host(self, _b):
+            if self.proc is not None and self.lan_mode is not None:
+                self.lan_stopped = True
+                self.proc.terminate()  # the launcher's own game process
+                return
+            self.on_play(_b, lan="host")
+
+        def on_lan_join(self, _b):
+            self.on_play(_b, lan="join")
+
+        def on_play(self, _b, local2=False, lan=None):
             write_renderer_settings(self.settings)
             logs = WORK / "logs"
             logs.mkdir(parents=True, exist_ok=True)
@@ -491,20 +522,55 @@ def gui_main():
             env.pop("NIMBUS_LOCAL_2P", None)
             if local2:
                 env["NIMBUS_LOCAL_2P"] = "both"  # one window, two players (Eye of Providence)
-            self.proc = subprocess.Popen([str(ROOT / "scripts/run.sh"), self.disc()], cwd=ROOT,
-                                         stdout=log, stderr=subprocess.STDOUT, env=env)
+            argv = [str(ROOT / "scripts/run.sh"), self.disc()]
+            name = socket.gethostname()
+            if lan == "host":
+                argv += ["--lan-host", "--lan-name", name]
+            elif lan == "join":
+                argv += ["--lan-join", "auto", "--lan-name", name]
+            self.lan_mode = lan
+            self.proc = subprocess.Popen(argv, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, env=env)
             log.close()
-            what = " with two players" if local2 else ""
-            self.note(f"Playing {SHORT[self.settings['game']]}{what}… (close the game window to come back here)")
+            game = SHORT[self.settings['game']]
+            if lan == "host":
+                self.note(f"Hosting {game} on your local network: waiting for a player to choose JOIN ON LAN. "
+                          "You are player 1. (STOP LAN GAME cancels.)")
+            elif lan == "join":
+                self.note(f"Looking for a {game} host on your local network… You are player 2.")
+            else:
+                what = " with two players" if local2 else ""
+                self.note(f"Playing {game}{what}… (close the game window to come back here)")
             self.refresh()
             GLib.timeout_add(500, self.poll_game)
+
+        def lan_ended(self):
+            """The LAN line of the last game log that says why the session ended, if any."""
+            try:
+                lines = self.log_path.read_text(errors="replace").splitlines()
+            except (OSError, AttributeError):
+                return ""
+            progress = ("in step", "in session", "joining", "looking for", "hosting", "joined;")
+            for line in reversed(lines):
+                if not line.startswith("sbk-gc: LAN: "):
+                    continue
+                if any(w in line for w in progress):
+                    return ""  # no reason recorded: the game was stopped
+                return line[len("sbk-gc: LAN: "):].replace("LAN: ", "")
+            return ""
 
         def poll_game(self):
             if self.proc is None or self.proc.poll() is None:
                 return True
             rc = self.proc.returncode
             self.proc = None
-            if rc == 0:
+            lan, self.lan_mode = self.lan_mode, None
+            ended = self.lan_ended()
+            stopped, self.lan_stopped = self.lan_stopped, False
+            if lan and stopped:
+                self.note("LAN game stopped.")
+            elif lan and ended:
+                self.note(ended)
+            elif rc == 0:
                 self.note("Game closed.")
             else:
                 tail = self.log_path.read_text(errors="replace").strip().splitlines()[-3:] if self.log_path else []

@@ -61,6 +61,7 @@
 #include "cpu_abi.h"
 #include "gc_ax.h"
 #include "gc_disc.h"
+#include "gc_lan.h"
 #include "gx_abi.h"
 #include "hashi/gc_dev.h"
 
@@ -138,6 +139,10 @@ struct Options {
     int trace_exi = 0;
     std::string state_dir;  // save states (F5 / F7, the F1 menu); default <save-dir>/../states
     std::string load_state; // start from this state (after the renderer is up)
+    // LAN play (gc_lan.h): host a game, or join one ("" with lan_join set: the first host of this game found)
+    bool lan_host = false, lan_join = false;
+    std::string lan_addr, lan_name;
+    int lan_port = 52370, lan_delay = 3;
 };
 
 Options parse_options(int argc, char** argv) {
@@ -171,6 +176,11 @@ Options parse_options(int argc, char** argv) {
         else if (a == "--trace-exi") o.trace_exi = std::atoi(need("--trace-exi").c_str());
         else if (a == "--state-dir") o.state_dir = need("--state-dir");
         else if (a == "--load-state") o.load_state = need("--load-state");
+        else if (a == "--lan-host") o.lan_host = true;
+        else if (a == "--lan-join") { o.lan_join = true; o.lan_addr = need("--lan-join"); if (o.lan_addr == "auto") o.lan_addr.clear(); }
+        else if (a == "--lan-port") o.lan_port = std::atoi(need("--lan-port").c_str());
+        else if (a == "--lan-name") o.lan_name = need("--lan-name");
+        else if (a == "--lan-delay") o.lan_delay = std::atoi(need("--lan-delay").c_str());
         else if (a == "--help" || a == "-h") {
             std::printf(
                 "sbk-gc --core MODULE.so --disc GAME.iso --eop LIBSAGAS.so [options]\n"
@@ -192,7 +202,12 @@ Options parse_options(int argc, char** argv) {
                 "  --status-every N  print pc/interrupt state every N fields\n"
                 "  --trace-exi N     log the first N EXI transfers\n"
                 "  --state-dir DIR   save states (F5 saves, F7 loads the newest; default <save-dir>/../states)\n"
-                "  --load-state FILE start from a save state\n");
+                "  --load-state FILE start from a save state\n"
+                "  --lan-host        host a LAN game: wait for a player on the local network (player 1)\n"
+                "  --lan-join ADDR   join a LAN game at ADDR[:PORT], or auto: the first host of this game found (player 2)\n"
+                "  --lan-port N      the host's UDP port (default 52370; announcements go to N + 1)\n"
+                "  --lan-name NAME   this device's name, shown to the other player\n"
+                "  --lan-delay N     input delay in fields (host only, default 3)\n");
             std::exit(0);
         } else {
             die(std::string("unknown argument: ") + a);
@@ -221,6 +236,23 @@ struct SagasHostStats {
     char scene[96];
     unsigned long long field;
     int rec_segment;
+};
+// Netplay statistics for the renderer's Online page (sagas_gx_netplay_stats; the renderer's layout, gx_session.h).
+struct NpStats {
+    int active, is_host, delay_fields, peers;
+    double ping_ms, ping_p95_ms;
+    unsigned long long field, stalls, stall_ms, bytes_in, bytes_out;
+    char state[32];
+    char peer_name[32];
+    char message[96];
+    char path[8];
+    double relay_ms;
+    char code4[8];
+    int slot, slot_count;
+    char peer_names[4][32];
+    char peer_states[4][12];
+    double peer_ping_ms[4];
+    char relay_name[32];
 };
 // The head of the renderer's SagasControls (gx_session.h): the F1 menu's save / load requests. Only these leading
 // fields are used; the renderer owns the struct.
@@ -266,6 +298,7 @@ class EopSession {
         // Optional: the performance overlay's numbers (FPS, speed, CPU share).
         metrics_ = reinterpret_cast<void (*)(void*, double, double, double)>(dlsym(lib_, "sagas_gx_graphics_metrics"));
         host_stats_ = reinterpret_cast<void (*)(void*, const SagasHostStats*)>(dlsym(lib_, "sagas_gx_host_stats"));
+        netplay_stats_ = reinterpret_cast<void (*)(void*, const NpStats*)>(dlsym(lib_, "sagas_gx_netplay_stats"));
         max_speed_ = reinterpret_cast<void (*)(void*, double)>(dlsym(lib_, "sagas_gx_graphics_max_speed"));
         audio_push_ = reinterpret_cast<void (*)(void*, int, const unsigned char*, unsigned, unsigned, unsigned, unsigned)>(
             dlsym(lib_, "sagas_gx_audio_push")); // may be absent in minimal builds; DTK then stays silent
@@ -350,6 +383,9 @@ class EopSession {
     }
     void host_stats(const SagasHostStats& st) {
         if (host_stats_) host_stats_(gx_, &st);
+    }
+    void netplay_stats(const NpStats& st) {
+        if (netplay_stats_) netplay_stats_(gx_, &st);
     }
     void max_speed(double speed) {
         if (max_speed_) max_speed_(gx_, speed);
@@ -588,6 +624,7 @@ class EopSession {
     void (*frame_count_)(void*, unsigned long long) = nullptr;
     void (*metrics_)(void*, double, double, double) = nullptr;
     void (*host_stats_)(void*, const SagasHostStats*) = nullptr;
+    void (*netplay_stats_)(void*, const NpStats*) = nullptr;
     void (*max_speed_)(void*, double) = nullptr;
     void (*audio_push_)(void*, int, const unsigned char*, unsigned, unsigned, unsigned, unsigned) = nullptr;
     int (*efb_peek_z_)(void*, unsigned, unsigned, unsigned*) = nullptr;
@@ -756,6 +793,11 @@ struct Machine {
         std::atomic<bool> connected{false};
     };
     LivePad live[4];
+    // LAN play: the session, and each field's pads for ports 1 and 2 (latched at the field's start, the same on
+    // both devices). While it runs these replace the window's pads.
+    sbk::Lan* lan = nullptr;
+    bool lan_on = false;
+    PadState lan_pads[2];
     u32 si_comcsr = 0; // full 32-bit COMCSR
     u32 si_poll_reg = 0;
     u32 si_sr = 0;
@@ -1841,6 +1883,48 @@ void vi_present(Machine& m) {
     m.eop.frame_count(m.fields);
 }
 
+// ------------------------------------------------------------- LAN play
+// At the start of every field: this device's pad (the window's port 1: keyboard and first controller) goes to the
+// session, and the pair for this field comes back for ports 1 and 2. When the session ends (the other player left,
+// stopped answering, or the games went out of step) the game stops with the reason.
+void lan_field(Machine& m) {
+    m.lan->hash_slice(m.fields, m.ram, kRamSize);
+    auto s8 = [](s32 v) { return int8_t(std::clamp<s32>(v, -128, 127)); };
+    sbk::LanPad local;
+    local.buttons = uint16_t(m.live[0].buttons.load());
+    local.x = s8(m.live[0].x.load()); local.y = s8(m.live[0].y.load());
+    local.cx = s8(m.live[0].cx.load()); local.cy = s8(m.live[0].cy.load());
+    local.l = uint8_t(std::min<u32>(m.live[0].l.load(), 255)); local.r = uint8_t(std::min<u32>(m.live[0].r.load(), 255));
+    sbk::LanPad pair[2];
+    std::string why;
+    if (!m.lan->exchange(m.fields, local, pair, why)) {
+        std::fprintf(stderr, "sbk-gc: LAN: %s\n", why.c_str());
+        m.lan_on = false;
+        m.quit = true;
+        m.stop_reason = "LAN session ended: " + why;
+        return;
+    }
+    if (BENV("SBK_TRACE_LAN")) { // diagnostics: this device's sample and the latched pair, when they change
+        static uint64_t last = ~0ull;
+        uint64_t k = 0;
+        std::memcpy(&k, &pair[0], 8);
+        uint64_t k2 = 0;
+        std::memcpy(&k2, &pair[1], 8);
+        k ^= k2 * 0x9E3779B97F4A7C15ull;
+        if (k != last)
+            std::fprintf(stderr, "[lan] field %llu local %04x %d,%d live %d,%d pair %04x %d,%d / %04x %d,%d\n",
+                         (unsigned long long)m.fields, local.buttons, local.x, local.y, m.live[0].x.load(), m.live[0].y.load(),
+                         pair[0].buttons, pair[0].x, pair[0].y, pair[1].buttons, pair[1].x, pair[1].y);
+        last = k;
+    }
+    for (int i = 0; i < 2; ++i) {
+        PadState& p = m.lan_pads[i];
+        p.buttons = pair[i].buttons;
+        p.x = pair[i].x; p.y = pair[i].y; p.cx = pair[i].cx; p.cy = pair[i].cy;
+        p.l = pair[i].l; p.r = pair[i].r;
+    }
+}
+
 // ------------------------------------------------------------- SI pads
 void si_update_irq(Machine& m) {
     const bool tc = (m.si_comcsr & 0x80000000u) && (m.si_comcsr & 0x40000000u);
@@ -1848,14 +1932,18 @@ void si_update_irq(Machine& m) {
     m.pi_set(Machine::PI_SI, tc || rd);
 }
 
-void si_fill_pad_report(Machine& m, int ch, uint8_t* dst) {
+PadState current_pad(const Machine& m, int ch) {
+    if (m.lan_on) return ch < 2 ? m.lan_pads[ch] : PadState{};
     PadState pad = m.pads[ch];
-    {
-        pad.buttons = m.live[ch].buttons.load();
-        pad.x = m.live[ch].x.load(); pad.y = m.live[ch].y.load();
-        pad.cx = m.live[ch].cx.load(); pad.cy = m.live[ch].cy.load();
-        pad.l = m.live[ch].l.load(); pad.r = m.live[ch].r.load();
-    }
+    pad.buttons = m.live[ch].buttons.load();
+    pad.x = m.live[ch].x.load(); pad.y = m.live[ch].y.load();
+    pad.cx = m.live[ch].cx.load(); pad.cy = m.live[ch].cy.load();
+    pad.l = m.live[ch].l.load(); pad.r = m.live[ch].r.load();
+    return pad;
+}
+
+void si_fill_pad_report(Machine& m, int ch, uint8_t* dst) {
+    PadState pad = current_pad(m, ch);
     auto stick = [](int32_t v) { return uint8_t(std::clamp(v, -128, 127) + 128); };
     dst[0] = 0x09; dst[1] = 0x00; dst[2] = 0x00;
     dst[3] = uint8_t((pad.buttons >> 8) & 0xFF);
@@ -1872,6 +1960,7 @@ bool si_pad_present(const Machine& m, int ch) {
     // Channel 0 carries the window pad (keyboard and the first
     // controller). Channels 1-3 answer while the renderer reports a
     // controller on that port, so a second controller is player 2.
+    if (m.lan_on) return ch < 2; // LAN play: the host's pad and the joiner's
     return ch == 0 || (ch < 4 && m.live[ch].connected.load());
 }
 
@@ -1928,13 +2017,7 @@ void si_poll(Machine& m) {
         const u32 out = (u32(m.mmio[(0x6400 + ch * 12) / 2]) << 16) | m.mmio[(0x6402 + ch * 12) / 2];
         const u32 mode = (out >> 8) & 7u;
         if (mode != 3) m.loud_stop("SI poll in an analog mode other than 3", out);
-        PadState pad = m.pads[ch];
-        {
-            pad.buttons = m.live[ch].buttons.load();
-            pad.x = m.live[ch].x.load(); pad.y = m.live[ch].y.load();
-            pad.cx = m.live[ch].cx.load(); pad.cy = m.live[ch].cy.load();
-            pad.l = m.live[ch].l.load(); pad.r = m.live[ch].r.load();
-        }
+        PadState pad = current_pad(m, ch);
         if (ch == 0) {
             // Replay: SBK_PAD_REPLAY=FILE of "FIELD BUTTONS X Y" lines (as
             // SBK_PAD_RECORD writes them): the pad takes each line's state from
@@ -2659,7 +2742,7 @@ u64 ext_read(NimbusCPU* cpu, u32 addr, u8 size) {
         // does (exact replays). Colour (GXPeekARGB) and no snapshot yet: 0.
         static const bool peek_on = !(BENV("SBK_EFB_PEEK") && !std::strcmp(BENV("SBK_EFB_PEEK"), "0"));
         unsigned z = 0;
-        if (peek_on && (addr & 0x400000u) && m.eop.efb_peek_z((addr >> 2) & 0x3FFu, (addr >> 12) & 0x3FFu, z)) {
+        if (peek_on && !m.lan_on && (addr & 0x400000u) && m.eop.efb_peek_z((addr >> 2) & 0x3FFu, (addr >> 12) & 0x3FFu, z)) {
             ++m.efb_peeks_served;
             return z & 0xFFFFFFu;
         }
@@ -3208,6 +3291,7 @@ void fire_events(Machine& m) {
             m.schedule(EV_VI, e.at + kViHalfLineCycles);
             if (m.vi_half_line == 0 || m.vi_half_line == kViHalfLinesPerFrame / 2) {
                 ++m.fields;
+                if (m.lan_on) lan_field(m);
                 if (m.opt.status_every && m.fields % m.opt.status_every == 0) {
                     const uint8_t* polled = m.ram_ptr(m.cpu.gpr[31], 2);
                     if (BENV("SBK_TRACE_FONT")) {
@@ -4415,6 +4499,71 @@ int main(int argc, char** argv) {
 
     // Memory card slot A.
     ensure_dir(opt.save_dir);
+    static sbk::Lan lan;
+    if (opt.lan_host || opt.lan_join) {
+        if (opt.lan_host && opt.lan_join) die("--lan-host and --lan-join: choose one");
+        if (!opt.load_state.empty()) die("LAN play starts the game from power-on; --load-state cannot be used with it");
+        sbk::LanIdentity id;
+        std::memcpy(id.game_id, m.disc.game_id().data(), std::min<size_t>(m.disc.game_id().size(), 6));
+        { // the disc: its header and file table (an image that rewrites file offsets is a different disc)
+            std::vector<uint8_t> head(0x440);
+            if (m.disc.is_disc()) m.disc.read_at(0, head.data(), head.size());
+            uint64_t h = sbk::lan_fingerprint(head.data(), head.size());
+            for (const auto& f : m.disc.files()) {
+                h = sbk::lan_fingerprint(f.name.data(), f.name.size(), h);
+                const u32 v[3] = {f.offset, f.length, f.is_dir ? 1u : 0u};
+                h = sbk::lan_fingerprint(v, sizeof v, h);
+            }
+            if (!m.disc.is_disc()) h = sbk::lan_file_fingerprint(opt.disc, h);
+            id.disc = h;
+        }
+        id.core = sbk::lan_file_fingerprint(opt.core);
+        for (const auto& rc : opt.rel_cores) // ID:BASE:BSS:PATH
+            id.core = sbk::lan_file_fingerprint(rc.substr(rc.find(':', rc.find(':', rc.find(':') + 1) + 1) + 1), id.core);
+        id.host = sbk::lan_file_fingerprint("/proc/self/exe");
+        {
+            std::string o = opt.idle;
+            for (const auto& s : opt.rel_images) o += "|" + s;
+            for (const auto& s : opt.rel_cores) o += "|" + s.substr(0, s.find(':', s.find(':', s.find(':') + 1) + 1));
+            id.options = sbk::lan_fingerprint(o.data(), o.size());
+        }
+        sbk::LanConfig cfg;
+        cfg.host = opt.lan_host;
+        cfg.join_addr = opt.lan_addr;
+        cfg.port = uint16_t(opt.lan_port);
+        cfg.delay = opt.lan_delay;
+        cfg.name = opt.lan_name;
+        if (cfg.name.empty()) {
+            char hn[64] = {};
+            gethostname(hn, sizeof hn - 1);
+            cfg.name = hn;
+        }
+        const std::string own_card = opt.mc_a.empty() ? (opt.save_dir + "/" + m.disc.game_id() + "-A.raw") : opt.mc_a;
+        std::vector<uint8_t> card;
+        if (cfg.host) { // the host's own card, as it is now (none yet: both start with a new card)
+            if (FILE* f = std::fopen(own_card.c_str(), "rb")) {
+                std::fseek(f, 0, SEEK_END);
+                card.resize(size_t(std::max(0L, std::ftell(f))));
+                std::fseek(f, 0, SEEK_SET);
+                if (std::fread(card.data(), 1, card.size(), f) != card.size()) card.clear();
+                std::fclose(f);
+            }
+        }
+        std::string why;
+        if (!lan.start(cfg, id, card, why)) die(why.c_str());
+        if (!cfg.host) { // the joiner plays on a session copy of the host's card; its own card is not touched
+            opt.mc_a = opt.save_dir + "/lan-session-" + m.disc.game_id() + "-A.raw";
+            std::remove(opt.mc_a.c_str());
+            if (!card.empty()) {
+                FILE* f = std::fopen(opt.mc_a.c_str(), "wb");
+                if (!f || std::fwrite(card.data(), 1, card.size(), f) != card.size()) die("LAN: cannot write the session memory card " + opt.mc_a);
+                std::fclose(f);
+            }
+            m.opt.mc_a = opt.mc_a;
+        }
+        m.lan = &lan;
+        m.lan_on = true;
+    }
     m.card_path = opt.mc_a.empty() ? (opt.save_dir + "/" + m.disc.game_id() + "-A.raw") : opt.mc_a;
     card_load(m, m.card_path);
     std::fprintf(stderr, "sbk-gc: memory card A: %s (%zu KiB)\n", m.card_path.c_str(), m.card.size() / 1024);
@@ -4509,6 +4658,12 @@ int main(int argc, char** argv) {
                 g_state_load_path.assign(ctl->load_path, strnlen(ctl->load_path, sizeof ctl->load_path));
                 g_state_load = true;
             }
+        }
+        if (m.lan_on && (g_state_save.load() || g_state_load.load())) {
+            g_state_save = false;
+            g_state_load = false;
+            g_state_load_path.clear();
+            std::fprintf(stderr, "sbk-gc: LAN: save states are off while playing on the LAN\n");
         }
         if (g_state_save.exchange(false)) save_state(m);
         if (g_state_load.exchange(false)) {
@@ -4672,6 +4827,29 @@ int main(int argc, char** argv) {
                 st.field = m.fields;
                 m.eop.metrics(double(m.xfb_flips - last_flips) / dt, double(m.fields - last_fields) / dt, st.speed);
                 m.eop.host_stats(st);
+                if (m.lan) {
+                    const sbk::LanStatus ls = m.lan->status();
+                    NpStats np{};
+                    np.active = ls.active;
+                    np.is_host = ls.is_host;
+                    np.delay_fields = ls.delay;
+                    np.peers = 2;
+                    np.ping_ms = ls.ping_ms;
+                    np.ping_p95_ms = ls.ping_p95_ms;
+                    np.field = ls.field;
+                    np.stalls = ls.stalls;
+                    np.stall_ms = ls.stall_ms;
+                    np.bytes_in = ls.bytes_in;
+                    np.bytes_out = ls.bytes_out;
+                    std::snprintf(np.state, sizeof np.state, "%s", ls.state.c_str());
+                    std::snprintf(np.peer_name, sizeof np.peer_name, "%s", ls.peer_name.c_str());
+                    std::snprintf(np.message, sizeof np.message, "%s", ls.message.c_str());
+                    std::snprintf(np.path, sizeof np.path, "direct");
+                    np.relay_ms = -1;
+                    np.slot = ls.is_host ? 0 : 1;
+                    np.slot_count = 2;
+                    m.eop.netplay_stats(np);
+                }
                 // Headroom: the speed the CPU thread could sustain unpaced.
                 if (st.cpu_busy > 0.01) m.eop.max_speed(st.speed / st.cpu_busy);
                 if (BENV("SBK_TRACE_PERF"))
@@ -4738,6 +4916,7 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "sbk-gc: JAudio: %llu commands, %llu sub-frames mixed, voices ended %llu / stopped %llu\n",
                      (unsigned long long)m.jaudio.commands, (unsigned long long)m.jaudio.sub_frames_done,
                      (unsigned long long)m.jaudio.voices_ended, (unsigned long long)m.jaudio.voices_stopped);
+    if (m.lan) m.lan->bye();
     std::fprintf(stderr, "sbk-gc: stopped after %llu fields (%.2f guest seconds): %s\n",
                  (unsigned long long)m.fields, double(m.now) / double(kCpuHz),
                  m.stop_reason.empty() ? "done" : m.stop_reason.c_str());
