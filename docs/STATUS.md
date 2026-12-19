@@ -61,7 +61,11 @@
   0.1.6 release: the three discs chosen with Choose disc, then Budokai 2 started with PLAY at 60 FPS: past the logos,
   New Game, the memory card's save data created ("Save data successfully created.", in `../work/saves/GZ3E70`), the
   Main Menu, Dueling, 1P vs COM, Goku against Goku, and the fight on the island stage with keyboard input, Goku
-  knocked down by the computer. Budokai and Sagas have not been started from the launcher yet.
+  knocked down by the computer. Then Budokai from the same launcher: past the logos, New Game, the card's file created
+  ("Save file successfully created", in `../work/saves/GD7E70`), the story's first chapter, "Mysterious Alien Attack!!",
+  the Raditz scene and the fight against Raditz at 60 FPS, each fighter's shadow at his feet. Then Sagas: the main menu,
+  Play Sagas, Normal, One Player, the Saiyan Saga's "The Arrival", its movie, and Goku under control in the field at the
+  game's 30 FPS, running when the stick is held. All on the laptop, input one key at a time with a picture before each.
 
 ## Not done yet
 
