@@ -75,6 +75,10 @@ constexpr u64 kMmioAccessCycles = 60;          // an uncached Flipper register a
 constexpr u64 kTbRatio = 12;                  // timebase/decrementer tick = bus/4 = CPU/12 (40.5 MHz)
 constexpr u64 kViHalfLineCycles = kCpuHz * 1001ull / (60000ull * 525ull); // one VI half-line
 constexpr u32 kViHalfLinesPerFrame = 1050;
+// A token becomes visible this long after the slice that published it. The GPU reaches a token only after the
+// draws queued ahead of it, so it is never visible at once: Sagas's Gfx__EndFrame issues the new frame's token
+// and then waits for the PREVIOUS frame's token, which only works while the GPU is behind the CPU.
+constexpr u64 kTokenLagCycles = 100000;
 constexpr u64 kSliceCycles = 4096;            // dispatch budget cap: the core's loops leave 4096 cycles past it
 
 // A SBK_* diagnostic switch, read once per call site (these are checked in hot paths).
@@ -424,7 +428,7 @@ class EopSession {
 
     // Drained on the CPU thread: draw-done count and executed tokens.
     std::atomic<uint32_t> finish_done{0};
-    struct Token { uint32_t value; bool irq; };
+    struct Token { uint32_t value; bool irq; uint64_t at = ~0ull; }; // at: emulated time det_sync first saw it
     // Draw-done / token requests the host published (counted by the stream
     // tap on the CPU thread, in stream order) against what the renderer has
     // executed (its callbacks only count). Deterministic GPU sync (from the
@@ -1766,11 +1770,13 @@ void det_sync(Machine& m) {
     }
     if (e.fin_req == m.det_fin_raised && e.host_tokens.empty()) return;
     m.gpu_wait_s += e.wait_executed();
-    for (; !e.host_tokens.empty(); e.host_tokens.pop_front()) {
+    for (auto& tk : e.host_tokens)
+        if (tk.at == ~0ull) tk.at = m.now;
+    for (; !e.host_tokens.empty() && m.now >= e.host_tokens.front().at + kTokenLagCycles; e.host_tokens.pop_front()) {
         m.pe_token = u16(e.host_tokens.front().value);
         if (e.host_tokens.front().irq) m.pe_ctrl |= 0x4;
     }
-    if (e.fin_req != m.det_fin_raised) {
+    if (e.fin_req != m.det_fin_raised && e.host_tokens.empty()) { // a draw-done waits behind a token still in flight
         m.det_fin_raised = e.fin_req;
         if (m.pe_ctrl & 0x4) m.fin_after_token = true; // as the GPU would: the finish comes after the token's handler
         else m.pe_ctrl |= 0x8;

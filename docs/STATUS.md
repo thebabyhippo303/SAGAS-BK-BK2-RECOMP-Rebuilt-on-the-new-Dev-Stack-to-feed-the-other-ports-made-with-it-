@@ -37,10 +37,24 @@
   but drew nothing: its GX library reported a FIFO hang every field. Sagas runs
   its matched C through the 2.4 core bridge ("strands": the host loop runs on
   the core's fibers, and the core calls a host service when its cycle budget
-  runs out inside matched C). This host does not run the bridge yet; that is next.
+  runs out inside matched C).
+- The bridge is in (`host/gc_host.cpp`, `host_service` and the loop run through
+  the core's `sagas_bridge_run`; `SBK_NO_BRIDGE=1` turns it off). Sagas still drew
+  nothing: from field 3 it waited in `Gfx__EndFrame` (`0x80242968`). That function
+  issues the new frame's draw-sync token (`GXSetDrawSync`) and then polls the PE
+  token register (`GXReadDrawSync`) until it shows the PREVIOUS frame's token,
+  which only works while the GPU is behind the CPU. This host raised a token at
+  once (the read flushes and syncs), so the register already held the new token
+  and the wait never ended. A token now becomes visible 100,000 CPU cycles after
+  it is published (deterministic, `kTokenLagCycles`), and a draw-done waits behind
+  a token still in flight, in GPU order.
+- Sagas then ran 2,400 fields with no stop: the Atari logo, then the title screen
+  with "Press START" in the game window; 565 typed draws in the first 900 fields,
+  zero FIFO bytes, no hang report. Budokai 1 and 2 re-run after the change: the
+  same 2,119 and 32,159 draws, no stop. Direct host starts, quick tests, not proof.
 
 ## Not done yet
 
-The title, menus and a fight in Budokai 1; Budokai 2; Sagas (it needs the 2.4
-fiber bridge for its matched C); the launcher for three games; split screen
-and LAN play; Windows and Android; lifting the cores with the Nimbus Lifter.
+Menus and a fight in each of the three games, with input; the launcher for
+three games; split screen and LAN play; Windows and Android; lifting the cores
+with the Nimbus Lifter.
