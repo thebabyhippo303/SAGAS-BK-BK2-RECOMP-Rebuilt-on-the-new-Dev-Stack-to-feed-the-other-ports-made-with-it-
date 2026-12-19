@@ -111,7 +111,14 @@
   disc (main.dol verified), PLAY, the game at 60 FPS on Vulkan with fastmem, keyboard input taking it past the card
   notice and the logos into the intro movie (54 FPS there: that PC's CPU is near its limit in movies), closing the
   window back to the launcher ("Game closed."), the game's output in the launcher's log. Not yet on Windows: a
-  controller, LOCAL 2 PLAYERS, LAN, Budokai and Sagas, an Eye of Providence Windows release, a Windows package.
+  controller, LOCAL 2 PLAYERS, LAN, Budokai and Sagas.
+- Eye of Providence 0.1.7 pinned (tag commit `340f337`): its first Windows x64 release, and the keyboard's stick works
+  again while a controller sits on the same port. Linux, through the launcher on 0.1.7: with virtual pad 1 attached,
+  the Up arrow moved Budokai 2's New Game / Load Game cursor, then the pad's stick moved it back.
+- Windows setup as a player does it, on the same Windows 11 PC in a fresh work folder: `scripts\setup.ps1` downloaded
+  and checked LLVM-MinGW and Eye of Providence 0.1.7 for Windows and built the host (77 seconds); with the Budokai 2
+  core put in `..\work\GZ3E70\core`, `scripts\launcher.cmd` opened the launcher (renderer "Eye of Providence 0.1.7
+  (release)", host "built"), Choose disc took the disc, and PLAY started Budokai 2 at 60 FPS.
 
 ## Not done yet
 

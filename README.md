@@ -28,6 +28,20 @@ accesses fault into the host, and the answers to the system instructions those
 cores hand back. The same core recipes then move into the Nimbus Lifter, so a
 core you lift yourself gets them.
 
+## Windows
+
+On Windows 10 or 11 (x64), with [Python 3](https://www.python.org/downloads/windows/) installed for the launcher:
+
+```
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
+```
+
+It downloads the pinned [LLVM-MinGW](https://github.com/mstorsjo/llvm-mingw) compiler and builds the host with it,
+downloads the Eye of Providence Windows release, and checks every download against its pinned SHA-256. Put each
+game's Windows core (`.dll`) in `..\work\<game id>\core\`, then start `scripts\launcher.cmd`: choose the game and
+its disc, then PLAY. The launcher on Windows is the same window as on Linux; it needs no GTK. A GPU driver with
+Vulkan is required.
+
 ## Playing together
 
 - **LOCAL 2 PLAYERS** (launcher, under PLAY): two people, one screen. Controller 1
