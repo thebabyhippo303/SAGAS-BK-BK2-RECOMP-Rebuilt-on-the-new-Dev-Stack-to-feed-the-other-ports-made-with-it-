@@ -24,7 +24,13 @@ add_executable(sbk-gc
   host/gc_disc.cpp
   host/gc_lan.cpp)
 target_include_directories(sbk-gc PRIVATE host)
-target_link_libraries(sbk-gc PRIVATE hashi_gc_dev hashi_gc_cheats dl pthread m)
+if(WIN32)
+  # Windows x64 (LLVM-MinGW): sockets for LAN play; the C++ runtime linked in, so the host is one file
+  target_link_libraries(sbk-gc PRIVATE hashi_gc_dev hashi_gc_cheats ws2_32)
+  target_link_options(sbk-gc PRIVATE -static)
+else()
+  target_link_libraries(sbk-gc PRIVATE hashi_gc_dev hashi_gc_cheats dl pthread m)
+endif()
 target_compile_options(sbk-gc PRIVATE -Wall -Wextra -Wno-unused-parameter -Wno-unused-function)
 
 enable_testing()

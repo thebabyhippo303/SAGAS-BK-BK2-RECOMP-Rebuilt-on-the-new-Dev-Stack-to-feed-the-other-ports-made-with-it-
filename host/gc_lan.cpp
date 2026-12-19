@@ -11,7 +11,7 @@
 #ifdef _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>
-#include <BaseTsd.h>
+#include <basetsd.h>
 using socklen_t = int;
 using ssize_t = SSIZE_T;
 static int close_socket(int s) { return closesocket(SOCKET(s)); }

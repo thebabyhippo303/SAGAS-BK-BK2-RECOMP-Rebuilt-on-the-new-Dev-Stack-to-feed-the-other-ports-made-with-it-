@@ -40,18 +40,25 @@
 #include <condition_variable>
 #include <deque>
 #include <dirent.h>
+#ifndef _WIN32
 #include <link.h>
-#include <dlfcn.h>
+#endif
 #include <functional>
+#ifndef _WIN32
 #include <ucontext.h>
+#endif
 #include <signal.h>
 #include <fcntl.h>
+#ifndef _WIN32
 #include <sched.h>
 #include <sys/file.h>
+#endif
 #include <map>
 #include <mutex>
 #include <string>
+#ifndef _WIN32
 #include <sys/mman.h>
+#endif
 #include <sys/stat.h>
 #include <thread>
 #include <type_traits>
@@ -62,6 +69,7 @@
 #include "gc_ax.h"
 #include "gc_disc.h"
 #include "gc_lan.h"
+#include "os.h"
 #include "gx_abi.h"
 #include "hashi/gc_dev.h"
 
@@ -3711,9 +3719,9 @@ void ensure_dir(const std::string& path) {
     std::string cur;
     for (char c : path) {
         cur += c;
-        if (c == '/' && cur.size() > 1) mkdir(cur.substr(0, cur.size() - 1).c_str(), 0777);
+        if (c == '/' && cur.size() > 1) sbk_mkdir(cur.substr(0, cur.size() - 1).c_str());
     }
-    mkdir(path.c_str(), 0777);
+    sbk_mkdir(path.c_str());
 }
 
 bool card_load(Machine& m, const std::string& path) {
@@ -3738,6 +3746,7 @@ bool card_load(Machine& m, const std::string& path) {
     return true;
 }
 
+#ifndef _WIN32
 // ------------------------------------------------------------ huge pages
 // From the Nimbus host (hugetext / hugeram). The core's code is ~150 MiB, far
 // beyond what 4 KiB iTLB entries cover, so the CPU thread would pay
@@ -3968,6 +3977,15 @@ void apply_placement(Placement& p) {
     closedir(d);
 }
 
+#else
+// Windows: no huge-page remapping of the core's code and no core placement (both use Linux interfaces).
+void hugetext(uintptr_t) {}
+void hugeram(u8*, size_t) {}
+struct Placement { bool active = false; };
+Placement plan_placement() { return {}; }
+void apply_placement(Placement&) {}
+#endif
+
 // ------------------------------------------------------------ cores
 Core load_core(const std::string& path, const std::string& prefix = "") {
     Core c;
@@ -4003,7 +4021,8 @@ Core load_core(const std::string& path, const std::string& prefix = "") {
 // core's own slow path, and continues after it. A fault it does not recognise
 // falls back to the core's exception table (self-relative int32 pairs), and
 // anything else crashes as before. Adapted from the Nimbus 2.4 host's fastmem
-// (same owner); Linux x86-64 only so far, other platforms stop loudly.
+// (same owner); Linux and Windows x86-64, other platforms stop loudly. On Windows the window is
+// placeholder reservations with section views and the faults arrive in a vectored exception handler.
 namespace fm {
 constexpr u32 kVmemBase = 0x7E000000u, kVmemSize = 0x02000000u;
 uintptr_t base = 0;
@@ -4026,6 +4045,7 @@ int* gp_direct = nullptr;
 u32 gp_cap = 0;
 volatile unsigned long long faults = 0, emulated = 0;
 
+#ifndef _WIN32
 int text_cb(struct dl_phdr_info* info, size_t, void* data) {
     if (info->dlpi_addr != reinterpret_cast<uintptr_t>(data)) return 0;
     for (int i = 0; i < info->dlpi_phnum && ntext < 16; ++i) {
@@ -4038,20 +4058,36 @@ int text_cb(struct dl_phdr_info* info, size_t, void* data) {
     }
     return 1;
 }
+#endif
 bool in_core_text(uintptr_t pc) {
     for (int i = 0; i < ntext; ++i)
         if (pc - text[i].lo < text[i].hi - text[i].lo) return true;
     return false;
 }
 
-#if defined(__x86_64__) && defined(__linux__)
+#if defined(__x86_64__) && (defined(__linux__) || defined(_WIN32))
+#ifdef _WIN32
+using Ctx = CONTEXT; // the faulting thread's registers, from the vectored exception handler
+using greg_t = DWORD64;
+greg_t& reg(Ctx* c, int n) {
+    static DWORD64 CONTEXT::* const r[16] = {&CONTEXT::Rax, &CONTEXT::Rcx, &CONTEXT::Rdx, &CONTEXT::Rbx,
+                                             &CONTEXT::Rsp, &CONTEXT::Rbp, &CONTEXT::Rsi, &CONTEXT::Rdi,
+                                             &CONTEXT::R8,  &CONTEXT::R9,  &CONTEXT::R10, &CONTEXT::R11,
+                                             &CONTEXT::R12, &CONTEXT::R13, &CONTEXT::R14, &CONTEXT::R15};
+    return c->*r[n];
+}
+greg_t& rip(Ctx* c) { return c->Rip; }
+#else
+using Ctx = ucontext_t; // the faulting thread's registers, from the SIGSEGV handler
 const int kGreg[16] = {REG_RAX, REG_RCX, REG_RDX, REG_RBX, REG_RSP, REG_RBP, REG_RSI, REG_RDI,
                        REG_R8,  REG_R9,  REG_R10, REG_R11, REG_R12, REG_R13, REG_R14, REG_R15};
-greg_t& reg(ucontext_t* uc, int n) { return uc->uc_mcontext.gregs[kGreg[n]]; }
+greg_t& reg(Ctx* uc, int n) { return uc->uc_mcontext.gregs[kGreg[n]]; }
+greg_t& rip(Ctx* uc) { return uc->uc_mcontext.gregs[REG_RIP]; }
+#endif
 
 // Completes one faulting guest access. Returns false for anything that is not one.
-bool emulate(ucontext_t* uc) {
-    const u8* p = reinterpret_cast<const u8*>(uc->uc_mcontext.gregs[REG_RIP]);
+bool emulate(Ctx* uc) {
+    const u8* p = reinterpret_cast<const u8*>(rip(uc));
     const uintptr_t pc0 = uintptr_t(p);
     bool opsz16 = false;
     int rex = 0;
@@ -4118,25 +4154,36 @@ bool emulate(ucontext_t* uc) {
         else wr64(cpu, addr, v);
     }
     }
-    uc->uc_mcontext.gregs[REG_RIP] = greg_t(uintptr_t(p));
+    rip(uc) = greg_t(uintptr_t(p));
     ++emulated;
     return true;
 }
 
+// A fault at a guest address: the access completed, or execution resumed where the core's exception table says.
+// False: not a guest access.
+bool guest_fault(Ctx* uc, uintptr_t at) {
+    if (at - base >= (1ull << 32)) return false;
+    if (rd32 && emulate(uc)) { ++faults; return true; }
+    const uintptr_t pc = uintptr_t(rip(uc));
+    auto it = std::lower_bound(fixups.begin(), fixups.end(), std::make_pair(pc, uintptr_t(0)));
+    if (it == fixups.end() || it->first != pc) return false;
+    rip(uc) = greg_t(it->second);
+    ++faults;
+    return true;
+}
+#ifdef _WIN32
+LONG CALLBACK on_fault(EXCEPTION_POINTERS* e) {
+    const EXCEPTION_RECORD* r = e->ExceptionRecord;
+    if (r->ExceptionCode != EXCEPTION_ACCESS_VIOLATION || r->NumberParameters < 2) return EXCEPTION_CONTINUE_SEARCH;
+    return guest_fault(e->ContextRecord, uintptr_t(r->ExceptionInformation[1])) ? EXCEPTION_CONTINUE_EXECUTION
+                                                                                  : EXCEPTION_CONTINUE_SEARCH;
+}
+#else
 void on_segv(int sig, siginfo_t* si, void* ucv) {
-    ucontext_t* uc = static_cast<ucontext_t*>(ucv);
-    const uintptr_t at = uintptr_t(si->si_addr), rip = uintptr_t(uc->uc_mcontext.gregs[REG_RIP]);
-    if (at - base < (1ull << 32)) {
-        if (rd32 && emulate(uc)) { ++faults; return; }
-        auto it = std::lower_bound(fixups.begin(), fixups.end(), std::make_pair(rip, uintptr_t(0)));
-        if (it != fixups.end() && it->first == rip) {
-            uc->uc_mcontext.gregs[REG_RIP] = greg_t(it->second);
-            ++faults;
-            return;
-        }
-    }
+    if (guest_fault(static_cast<ucontext_t*>(ucv), uintptr_t(si->si_addr))) return;
     signal(sig, SIG_DFL); // not a guest access: crash as before
 }
+#endif
 #endif
 
 template <typename T> T slow(void* lib, const char* name) {
@@ -4144,15 +4191,78 @@ template <typename T> T slow(void* lib, const char* name) {
     if (!s) s = dlsym(lib, name);
     return reinterpret_cast<T>(s);
 }
+#ifndef _WIN32
 bool map_at(int fd, uintptr_t at, size_t size) {
     return mmap(reinterpret_cast<void*>(at), size, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_FIXED, fd, 0) ==
            reinterpret_cast<void*>(at);
 }
+#else
+#ifndef MEM_RESERVE_PLACEHOLDER
+#define MEM_RESERVE_PLACEHOLDER 0x00040000
+#define MEM_REPLACE_PLACEHOLDER 0x00004000
+#define MEM_PRESERVE_PLACEHOLDER 0x00000002
+#endif
+// The core's executable sections, from its PE headers (a module handle is the address it was loaded at).
+void pe_text(void* lib) {
+    const auto* at = static_cast<const u8*>(lib);
+    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(at + reinterpret_cast<const IMAGE_DOS_HEADER*>(at)->e_lfanew);
+    const IMAGE_SECTION_HEADER* s = IMAGE_FIRST_SECTION(nt);
+    for (unsigned i = 0; i < nt->FileHeader.NumberOfSections && ntext < 16; ++i)
+        if (s[i].Characteristics & IMAGE_SCN_MEM_EXECUTE) {
+            text[ntext].lo = uintptr_t(at) + s[i].VirtualAddress;
+            text[ntext].hi = text[ntext].lo + s[i].Misc.VirtualSize;
+            ++ntext;
+        }
+}
+// The 4 GiB window is one placeholder reservation split at the region edges. Guest RAM (three views) and VMEM are
+// views of two page-file sections put into their pieces, and the core's fixed RAM window is one more view of the RAM
+// section. The other pieces stay reserved and inaccessible, so a device access faults into on_fault.
+// (VirtualAlloc2 and MapViewOfFile3: Windows 10 1803 and later.)
+void* map_windows(uintptr_t fixed_ram, u32 ram_size, std::string& error) {
+    using Alloc2 = PVOID(WINAPI*)(HANDLE, PVOID, SIZE_T, ULONG, ULONG, void*, ULONG);
+    using View3 = PVOID(WINAPI*)(HANDLE, HANDLE, PVOID, ULONG64, SIZE_T, ULONG, ULONG, void*, ULONG);
+    HMODULE k = GetModuleHandleW(L"KernelBase.dll");
+    auto alloc2 = reinterpret_cast<Alloc2>(reinterpret_cast<void*>(GetProcAddress(k, "VirtualAlloc2")));
+    auto view3 = reinterpret_cast<View3>(reinterpret_cast<void*>(GetProcAddress(k, "MapViewOfFile3")));
+    if (!alloc2 || !view3) { error = "fastmem: this Windows has no placeholder mappings (Windows 10 1803 or later)"; return nullptr; }
+    HANDLE self = GetCurrentProcess();
+    if (alloc2(self, reinterpret_cast<void*>(base), size_t(1) << 32, MEM_RESERVE | MEM_RESERVE_PLACEHOLDER, PAGE_NOACCESS,
+               nullptr, 0) != reinterpret_cast<void*>(base)) {
+        error = "fastmem: cannot reserve the 4 GiB guest window"; return nullptr;
+    }
+    const u64 cut[] = {ram_size, kVmemBase, u64(kVmemBase) + kVmemSize, 0x80000000ull + ram_size, 0xC0000000ull,
+                       0xC0000000ull + ram_size};
+    u64 from = 0;
+    for (u64 to : cut) {
+        if (to <= from || !VirtualFree(reinterpret_cast<void*>(base + from), size_t(to - from), MEM_RELEASE | MEM_PRESERVE_PLACEHOLDER)) {
+            error = "fastmem: cannot split the guest window"; return nullptr;
+        }
+        from = to;
+    }
+    HANDLE ram = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, ram_size, nullptr);
+    HANDLE vmem = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, kVmemSize, nullptr);
+    if (!ram || !vmem) { error = "fastmem: cannot create the guest memory sections"; return nullptr; }
+    auto place = [&](HANDLE section, uintptr_t at, size_t size) {
+        return view3(section, self, reinterpret_cast<void*>(at), 0, size, MEM_REPLACE_PLACEHOLDER, PAGE_READWRITE, nullptr, 0) ==
+               reinterpret_cast<void*>(at);
+    };
+    if (!place(ram, base, ram_size) || !place(ram, base + 0x80000000u, ram_size) || !place(ram, base + 0xC0000000u, ram_size) ||
+        !place(vmem, base + kVmemBase, kVmemSize)) {
+        error = "fastmem: cannot map guest memory"; return nullptr;
+    }
+    if (alloc2(self, reinterpret_cast<void*>(fixed_ram), ram_size, MEM_RESERVE | MEM_RESERVE_PLACEHOLDER, PAGE_NOACCESS, nullptr, 0) !=
+            reinterpret_cast<void*>(fixed_ram) ||
+        !place(ram, fixed_ram, ram_size)) {
+        error = "fastmem: cannot map the core's fixed RAM window"; return nullptr;
+    }
+    return reinterpret_cast<void*>(fixed_ram);
+}
+#endif
 
 // Sets up fastmem for a core that exports sagas_fastmem_base. Guest RAM ends up
 // shared between the fastmem views and the core's fixed RAM window (returned).
 u8* setup(void* lib, NimbusCPU* c, uintptr_t fixed_ram, u32 ram_size, std::string& error) {
-#if !(defined(__x86_64__) && defined(__linux__))
+#if !(defined(__x86_64__) && (defined(__linux__) || defined(_WIN32)))
     (void)lib; (void)c; (void)fixed_ram; (void)ram_size;
     error = "this core needs fastmem, which this host implements on Linux x86-64 only so far";
     return nullptr;
@@ -4162,13 +4272,21 @@ u8* setup(void* lib, NimbusCPU* c, uintptr_t fixed_ram, u32 ram_size, std::strin
     using ExtFn = const int* (*)(const int**);
     auto ext = reinterpret_cast<ExtFn>(dlsym(lib, "sagas_fastmem_extable"));
     if (!ext) { error = "fastmem core without an exception table (sagas_fastmem_extable)"; return nullptr; }
+#ifdef _WIN32
+    pe_text(lib);
+#else
     struct link_map* lm = nullptr;
     if (dlinfo(lib, RTLD_DI_LINKMAP, &lm) == 0 && lm) dl_iterate_phdr(text_cb, reinterpret_cast<void*>(lm->l_addr));
+#endif
     rd64 = slow<decltype(rd64)>(lib, "mem_read64_slow"); rd32 = slow<decltype(rd32)>(lib, "mem_read32_slow");
     rd16 = slow<decltype(rd16)>(lib, "mem_read16_slow"); rd8 = slow<decltype(rd8)>(lib, "mem_read8_slow");
     wr64 = slow<decltype(wr64)>(lib, "mem_write64_slow"); wr32 = slow<decltype(wr32)>(lib, "mem_write32_slow");
     wr16 = slow<decltype(wr16)>(lib, "mem_write16_slow"); wr8 = slow<decltype(wr8)>(lib, "mem_write8_slow");
     if (!(rd64 && rd32 && rd16 && rd8 && wr64 && wr32 && wr16 && wr8)) rd32 = nullptr; // exception table only
+#ifdef _WIN32
+    void* want = map_windows(fixed_ram, ram_size, error);
+    if (!want) return nullptr;
+#else
     if (mmap(reinterpret_cast<void*>(base), 1ull << 32, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE,
              -1, 0) != reinterpret_cast<void*>(base)) {
         error = "fastmem: cannot reserve the 4 GiB guest window"; return nullptr;
@@ -4183,6 +4301,7 @@ u8* setup(void* lib, NimbusCPU* c, uintptr_t fixed_ram, u32 ram_size, std::strin
     if (mmap(want, ram_size, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_FIXED_NOREPLACE, rfd, 0) != want) {
         error = "fastmem: cannot map the core's fixed RAM window"; return nullptr;
     }
+#endif
     const int* end = nullptr;
     const int* e = ext(&end);
     const size_t n = size_t(end - e) / 2;
@@ -4190,12 +4309,16 @@ u8* setup(void* lib, NimbusCPU* c, uintptr_t fixed_ram, u32 ram_size, std::strin
     for (size_t i = 0; i < n; ++i)
         fixups.emplace_back(uintptr_t(&e[2 * i]) + intptr_t(e[2 * i]), uintptr_t(&e[2 * i + 1]) + intptr_t(e[2 * i + 1]));
     std::sort(fixups.begin(), fixups.end());
+#ifdef _WIN32
+    if (!AddVectoredExceptionHandler(1, on_fault)) { error = "fastmem: cannot install the fault handler"; return nullptr; }
+#else
     struct sigaction sa;
     std::memset(&sa, 0, sizeof sa);
     sa.sa_sigaction = on_segv;
     sa.sa_flags = SA_SIGINFO | SA_NODEFER;
     sigemptyset(&sa.sa_mask);
     if (sigaction(SIGSEGV, &sa, nullptr)) { error = "fastmem: sigaction"; return nullptr; }
+#endif
     std::fprintf(stderr, "sbk-gc: fastmem: guest memory at %p, %zu guarded accesses%s\n", reinterpret_cast<void*>(base), n,
                  rd32 ? ", decode-and-emulate on" : "");
     return static_cast<u8*>(want);
@@ -4438,9 +4561,14 @@ int main(int argc, char** argv) {
         mapped = fm::setup(m.core_lib, &m.cpu, uintptr_t(*fixed_base), m.cpu.ram_size, fm_error);
         if (!mapped) die(fm_error);
     } else {
+#ifdef _WIN32
+        mapped = VirtualAlloc(reinterpret_cast<void*>(uintptr_t(*fixed_base)), m.cpu.ram_size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+        if (mapped != reinterpret_cast<void*>(uintptr_t(*fixed_base)))
+#else
         mapped = mmap(reinterpret_cast<void*>(uintptr_t(*fixed_base)), m.cpu.ram_size, PROT_READ | PROT_WRITE,
                       MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
         if (mapped == MAP_FAILED || mapped != reinterpret_cast<void*>(uintptr_t(*fixed_base)))
+#endif
             die("cannot reserve the fixed guest-RAM window (another mapping is in the way)");
     }
     std::free(m.cpu.ram);
@@ -4520,7 +4648,7 @@ int main(int argc, char** argv) {
         id.core = sbk::lan_file_fingerprint(opt.core);
         for (const auto& rc : opt.rel_cores) // ID:BASE:BSS:PATH
             id.core = sbk::lan_file_fingerprint(rc.substr(rc.find(':', rc.find(':', rc.find(':') + 1) + 1) + 1), id.core);
-        id.host = sbk::lan_file_fingerprint("/proc/self/exe");
+        id.host = sbk::lan_file_fingerprint(sbk_self_path());
         {
             std::string o = opt.idle;
             for (const auto& s : opt.rel_images) o += "|" + s;
@@ -4533,11 +4661,7 @@ int main(int argc, char** argv) {
         cfg.port = uint16_t(opt.lan_port);
         cfg.delay = opt.lan_delay;
         cfg.name = opt.lan_name;
-        if (cfg.name.empty()) {
-            char hn[64] = {};
-            gethostname(hn, sizeof hn - 1);
-            cfg.name = hn;
-        }
+        if (cfg.name.empty()) cfg.name = sbk_host_name();
         const std::string own_card = opt.mc_a.empty() ? (opt.save_dir + "/" + m.disc.game_id() + "-A.raw") : opt.mc_a;
         std::vector<uint8_t> card;
         if (cfg.host) { // the host's own card, as it is now (none yet: both start with a new card)
