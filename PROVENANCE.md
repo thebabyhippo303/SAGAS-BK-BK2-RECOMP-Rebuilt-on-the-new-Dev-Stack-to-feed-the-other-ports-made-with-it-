@@ -12,7 +12,7 @@ Everything in this repository is GPL-3.0-only unless a file says otherwise.
   started from the Finding Nemo port, which came down the line BIONICLE Heroes
   → Power Rangers: Dino Thunder → Yu-Gi-Oh! The Falsebound Kingdom → Harvest
   Moon: A Wonderful Life → Super Mario Sunshine → Beyblade VForce (Hashi
-  components under MIT in `third_party/hashi`, the DejaVu font for the IPL ROM
+  components in `third_party/hashi`, the DejaVu font for the IPL ROM
   font).
 - **Not carried over:** that port's lift profile, its Direct GX descriptor,
   its disc identity and its screenshots, which belong to that game.
