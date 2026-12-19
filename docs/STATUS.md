@@ -28,6 +28,17 @@
   went out as typed Direct GX records with zero FIFO bytes, and the Dimps logo
   showed in the game window. A direct host start, a quick test, not proof.
 
+- Budokai 2 (its 2.4 Linux core) ran 900 fields with no stop on the same host:
+  its AX microcode (the April 2004 library, the one Battalion Wars uses) accepted
+  by fingerprint, 32,159 typed draws, zero FIFO bytes. Direct host start, quick test.
+- Sagas (its 2.4 Linux core, 9,969 functions of which 5,935 are matched C) first
+  stopped on `isync` inside the 0xC00 system-call stub, a stub word the runner
+  did not know; `isync` is now a no-op there. It then ran 900 fields with no stop
+  but drew nothing: its GX library reported a FIFO hang every field. Sagas runs
+  its matched C through the 2.4 core bridge ("strands": the host loop runs on
+  the core's fibers, and the core calls a host service when its cycle budget
+  runs out inside matched C). This host does not run the bridge yet; that is next.
+
 ## Not done yet
 
 The title, menus and a fight in Budokai 1; Budokai 2; Sagas (it needs the 2.4

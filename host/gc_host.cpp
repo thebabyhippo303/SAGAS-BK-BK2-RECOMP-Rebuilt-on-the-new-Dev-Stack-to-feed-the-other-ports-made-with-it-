@@ -2897,6 +2897,7 @@ bool host_call_hook(NimbusCPU* cpu, u32 address) {
                 else if (bo == 4) take = !cr_bit;
                 else handled = false;
                 if (handled && take) next_pc = (cpu->ctr & ~3u) - kRamBase;
+            } else if (f_xo == 150) { // isync: nothing to synchronise in this model
             } else if (f_xo == 0) { // mcrf: CR field BF <- CR field BFA
                 const u32 bf = (w >> 23) & 7u, bfa = (w >> 18) & 7u;
                 const u32 v = (cpu->cr >> (28 - 4 * bfa)) & 0xFu;
