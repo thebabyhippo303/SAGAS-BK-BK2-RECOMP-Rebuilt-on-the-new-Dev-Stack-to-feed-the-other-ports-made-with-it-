@@ -79,7 +79,10 @@
   controller 1 walked Goku back. Sagas: Play Sagas, Normal, Two Players, "The Arrival"; "Player 2 Press START to
   Enter" answered with controller 2's START, then Goku and Piccolo in the field together at the game's 30 FPS, each
   with his own health bars: controller 2's stick ran Piccolo right while Goku stood, then controller 1's ran Goku
-  after him. With plain PLAY a controller did not reach the game in an earlier run; not looked into yet.
+  after him. With plain PLAY a controller reaches the game only while its window has keyboard focus: SDL drops an
+  unfocused window's controller events, and only LOCAL 2 PLAYERS asks for them anyway. On the desktop used here a
+  window a program opens gets no focus until it receives a key; after one key, controller 1's START took Budokai 2
+  from Press START to New Game / Load Game under plain PLAY.
 
 ## Not done yet
 
