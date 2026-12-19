@@ -54,6 +54,15 @@
   same 2,119 and 32,159 draws, no stop. Direct host starts, quick tests, not proof.
 - Eye of Providence 0.1.6 pinned in `scripts/build_eop.sh` (tag commit `d5b8fdf`). Budokai 1 sampled its shadow map, a half-size copy, as a texture twice that size; 0.1.5 stretched the copy over it, so the fighters' shadows came out twice as large and far from them. On 0.1.6, from a save state in the cutscene before the Raditz fight, each fighter's shadow is at his feet. Direct host start, quick test.
 
+- The launcher takes the three games. A picker under the title chooses Sagas, Budokai or Budokai 2; each game keeps its
+  own disc, core and memory card (`../work/<game id>/core` for a core you supply, `../work/<game id>/ppc` for a
+  Nimbus Lifter lift once `lift/<game id>/` holds its profile, `../work/saves/<game id>`), and `scripts/run.sh` takes
+  the game from the disc. Played through the launcher on Linux, with the 2.4 cores supplied and the Eye of Providence
+  0.1.6 release: the three discs chosen with Choose disc, then Budokai 2 started with PLAY at 60 FPS: past the logos,
+  New Game, the memory card's save data created ("Save data successfully created.", in `../work/saves/GZ3E70`), the
+  Main Menu, Dueling, 1P vs COM, Goku against Goku, and the fight on the island stage with keyboard input, Goku
+  knocked down by the computer. Budokai and Sagas have not been started from the launcher yet.
+
 ## Not done yet
 
 Menus and a fight in each of the three games, with input; the launcher for

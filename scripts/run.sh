@@ -6,9 +6,12 @@
 #
 # The disc is checked (GZEE70, GD7E70 or GZ3E70, main.dol digest); an archive is unpacked once
 # into ../work/disc. Without a disc argument the staged disc in ../work/disc
-# is used. Missing pieces are built first: the host (scripts/build_host.sh)
-# and the lifted core (scripts/make_core.sh). Saves go to ../work/saves, the
-# renderer's settings and caches to ../work/eop.
+# is used. The game is the disc's: each game keeps its own core and saves under
+# ../work/<game id>. The core is the first of ../work/<id>/core/*.so (a core you
+# supply) and ../work/<id>/ppc/native/*.so (a Nimbus Lifter lift, made by
+# scripts/make_core.sh when the game has a lift profile in lift/<id>/). The host is
+# built first when missing (scripts/build_host.sh). The memory card goes to
+# ../work/saves/<id>, the renderer's settings and caches to ../work/eop.
 #
 # Environment: SBK_WORK, SBK_CORE (main core .so), EOP_LIB (renderer library).
 set -euo pipefail
@@ -24,20 +27,22 @@ if [ -z "$DISC" ]; then
   [ -n "$DISC" ] || { echo "run: give your disc (ISO, NKit ISO, or the 7z/zip it came in)" >&2; exit 2; }
 fi
 DISC="$(python3 -I "$ROOT/scripts/sbkdisc.py" import "$DISC")"
+GAME="$(python3 -I "$ROOT/scripts/sbkdisc.py" info "$DISC" | cut -d" " -f1)"
+GW="$WORK/$GAME"
 
 HOST="$ROOT/build/sbk-gc"
 [ -x "$HOST" ] || "$ROOT/scripts/build_host.sh"
 
-CORE="${SBK_CORE:-$(ls "$WORK"/ppc/native/*.so 2>/dev/null | head -1 || true)}"
+CORE="${SBK_CORE:-$(ls "$GW"/core/*.so "$GW"/ppc/native/*.so 2>/dev/null | head -1 || true)}"
 if [ -z "$CORE" ]; then
   "$ROOT/scripts/make_core.sh" "$DISC"
-  CORE="$(ls "$WORK"/ppc/native/*.so | head -1)"
+  CORE="$(ls "$GW"/ppc/native/*.so | head -1)"
 fi
 # One core: main.dol. A core from an older lift (no Direct GX hooks) is refused.
 if command -v nm >/dev/null; then
   SYMS="$(nm -D --defined-only "$CORE")"
   for s in nimbus_gx_stream; do
-    printf '%s\n' "$SYMS" | grep -w "$s" >/dev/null || { echo "run: $CORE is an older lift (no $s); remove $WORK/ppc and run scripts/make_core.sh" >&2; exit 1; }
+    printf '%s\n' "$SYMS" | grep -w "$s" >/dev/null || { echo "run: $CORE is an older lift (no $s); remove $GW/ppc and run scripts/make_core.sh" >&2; exit 1; }
   done
 fi
 
@@ -63,7 +68,8 @@ if [ ! -f "$WORK/eop/user/performance.ini" ]; then
   printf '%s=1\n' fps speed maximum load frametime vi resolution > "$WORK/eop/user/performance.ini"
 fi
 REL_IMAGES=()
-[ -f "$WORK/rel-images.txt" ] && while read -r spec; do REL_IMAGES+=(--rel-image "$spec"); done < "$WORK/rel-images.txt"
+[ -f "$GW/rel-images.txt" ] && while read -r spec; do REL_IMAGES+=(--rel-image "$spec"); done < "$GW/rel-images.txt"
+mkdir -p "$WORK/saves/$GAME"
 exec "$HOST" --core "$CORE" "${REL_IMAGES[@]}" "${IDLE[@]}" \
   --disc "$DISC" --eop "$EOP_LIB" \
-  --eop-dir "$WORK/eop" --save-dir "$WORK/saves" "$@"
+  --eop-dir "$WORK/eop" --save-dir "$WORK/saves/$GAME" "$@"

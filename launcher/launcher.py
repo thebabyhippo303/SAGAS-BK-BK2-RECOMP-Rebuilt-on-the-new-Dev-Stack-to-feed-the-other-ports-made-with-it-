@@ -30,7 +30,10 @@ import sbkdisc  # noqa: E402
 SETTINGS = WORK / "launcher-settings.json"
 EOP_USER = WORK / "eop" / "user"
 REPO_URL = "https://github.com/thebabyhippo303/SAGAS-BK-BK2-RECOMP-Rebuilt-on-the-new-Dev-Stack-to-feed-the-other-ports-made-with-it-"   # this port's own repository (never another game's)
-DEFAULTS = {"disc": "", "scale": 2, "fullscreen": False, "vsync": False, "overlay": True, "volume": 100}
+# The three games, in the order the launcher shows them (sbkdisc.GAMES holds their titles and main.dol digests).
+GAME_IDS = ("GZEE70", "GD7E70", "GZ3E70")
+SHORT = {"GZEE70": "Sagas", "GD7E70": "Budokai", "GZ3E70": "Budokai 2"}
+DEFAULTS = {"game": "GZEE70", "discs": {}, "scale": 2, "fullscreen": False, "vsync": False, "overlay": True, "volume": 100}
 SCALES = [(1, "1x  640 x 480 (original)"), (2, "2x  1280 x 960"), (3, "3x  1920 x 1440"),
           (4, "4x  2560 x 1920"), (5, "5x  3200 x 2400"), (6, "6x  3840 x 2880")]
 CONTROLS = [
@@ -51,16 +54,28 @@ CONTROLS = [
 LAUNCH_TIP = "Keys follow the GameCube pad (Controls lists them). A controller works too."
 
 
+def disc_game(path):
+    """The game ID of a disc image, or None."""
+    try:
+        return sbkdisc.game_id(path) if path and sbkdisc.is_disc(path) else None
+    except OSError:
+        return None
+
+
 def load_settings():
     s = dict(DEFAULTS)
     try:
         s.update(json.loads(SETTINGS.read_text()))
     except (OSError, ValueError):
         pass
-    if not s.get("disc"):  # the disc setup.sh staged, as run.sh uses it
-        staged = sorted([*(WORK / "disc").glob("*.iso"), *(WORK / "disc").glob("*.gcm")])
-        if staged:
-            s["disc"] = str(staged[0])
+    s["discs"] = dict(s.get("discs") or {})
+    old = s.pop("disc", "")  # one disc per game now: an earlier launcher kept a single one
+    for path in [old, *map(str, sorted([*(WORK / "disc").glob("*.iso"), *(WORK / "disc").glob("*.gcm")]))]:
+        gid = disc_game(path)  # the discs setup.sh staged, as run.sh uses them
+        if gid in GAME_IDS and not s["discs"].get(gid):
+            s["discs"][gid] = path
+    if s.get("game") not in GAME_IDS:
+        s["game"] = GAME_IDS[0]
     return s
 
 
@@ -95,15 +110,19 @@ def core_symbols_ok(core):
     return _core_cache[key]
 
 
-def find_core():
-    cores = sorted((WORK / "ppc" / "native").glob("*.so"))
-    return cores[0] if cores and core_symbols_ok(cores[0]) else None
+def find_core(gid):
+    """(core, kind) for a game, as run.sh picks it: a core you supplied, else a Nimbus Lifter lift."""
+    for kind, d in (("supplied", WORK / gid / "core"), ("lift", WORK / gid / "ppc" / "native")):
+        cores = sorted(d.glob("*.so"))
+        if cores:
+            return (cores[0], kind) if core_symbols_ok(cores[0]) else (None, "stale")
+    return None, None
 
 
-def lift_optimization():
-    """The compiler optimisation of the lift in work/ppc ("O0".."O3"), or None if unknown."""
+def lift_optimization(gid):
+    """The compiler optimisation of the game's lift in work/<id>/ppc ("O0".."O3"), or None if unknown."""
     try:
-        return json.loads((WORK / "ppc" / "result.json").read_text()).get("optimization")
+        return json.loads((WORK / gid / "ppc" / "result.json").read_text()).get("optimization")
     except (OSError, ValueError):
         return None
 
@@ -131,18 +150,30 @@ def check_disc(path):
 
 
 def status(settings):
-    disc_ok, disc_msg = check_disc(settings.get("disc"))
+    gid = settings["game"]
+    disc = settings["discs"].get(gid, "")
+    disc_ok, disc_msg = check_disc(disc)
+    if disc_ok and disc_game(disc) != gid:
+        disc_ok, disc_msg = False, f"that disc is {disc_game(disc)}, not {SHORT[gid]} ({gid})"
     host = ROOT / "build" / "sbk-gc"
-    core, eop = find_core(), find_eop()
+    (core, kind), eop = find_core(gid), find_eop()
+    opt = lift_optimization(gid)
+    if core and kind == "supplied":
+        game = (True, f"core you supplied: {core.name}")
+    elif core:
+        game = (opt == "O2", "lifted: one core (main.dol)" if opt == "O2" else
+                f"lifted at -{opt or 'O?'}, a slow build: remove work/{gid}/ppc, then Set up")
+    elif kind == "stale":
+        game = (False, f"an older lift: remove work/{gid}/ppc, then Set up")
+    elif (ROOT / "lift" / gid / "lift-profile.json").is_file():
+        game = (False, "not lifted yet (Set up)")
+    else:
+        game = (False, f"no core: no lift profile for {gid} yet; put its core in work/{gid}/core")
     return {
         "disc": (disc_ok, disc_msg),
         "renderer": (eop is not None, renderer_name(eop) if eop else "Eye of Providence not installed (Set up)"),
         "host": (host.is_file(), "built" if host.is_file() else "not built (Set up)"),
-        "game": (core is not None, ("lifted: one core (main.dol)" if lift_optimization() == "O2"
-                                    else f"lifted at -{lift_optimization() or 'O?'}, a slow build: remove work/ppc, then Set up"
-                                    ) if core else
-                 "an older lift: remove work/ppc, then Set up"
-                 if any((WORK / "ppc" / "native").glob("*.so")) else "not lifted yet (Set up)"),
+        "game": game,
     }
 
 
@@ -167,10 +198,14 @@ def write_renderer_settings(s):
 
 def check_main():
     s = load_settings()
-    st = status(s)
-    for k, (ok, msg) in st.items():
-        print(f"{k:9} {'ready' if ok else 'MISSING':8} {msg}")
-    return 0 if all(ok for ok, _ in st.values()) else 1
+    ready = True
+    for gid in GAME_IDS:
+        st = status(dict(s, game=gid))
+        print(f"{SHORT[gid]} ({gid})")
+        for k, (ok, msg) in st.items():
+            print(f"  {k:9} {'ready' if ok else 'MISSING':8} {msg}")
+        ready = ready and all(ok for ok, _ in st.values())
+    return 0 if ready else 1
 
 
 def gui_main():
@@ -188,6 +223,7 @@ def gui_main():
     .play { background: #f5a623; color: #1a1205; font-size: 18px; font-weight: 800; border-radius: 10px; padding: 12px 28px; }
     .play:disabled { background: #4a4f5c; color: #8a90a0; }
     .ghost { background: transparent; border: 1px solid #3a4256; color: #e8ecf4; border-radius: 8px; }
+    .ghost:checked { background: #f5a623; border-color: #f5a623; color: #1a1205; }
     """
     prov = Gtk.CssProvider()
     prov.load_from_data(css)
@@ -215,6 +251,19 @@ def gui_main():
             sub.get_style_context().add_class("sub")
             titles.pack_start(t, False, False, 0)
             titles.pack_start(sub, False, False, 0)
+            picker = Gtk.Box(spacing=6)
+            self.game_btns = {}
+            group = None
+            for gid in GAME_IDS:
+                b = Gtk.RadioButton.new_with_label_from_widget(group, SHORT[gid])
+                group = group or b
+                b.set_mode(False)  # drawn as a toggle button, not a radio dot
+                b.get_style_context().add_class("ghost")
+                b.set_active(gid == self.settings["game"])
+                b.connect("toggled", self.on_game, gid)
+                picker.pack_start(b, False, False, 0)
+                self.game_btns[gid] = b
+            titles.pack_start(picker, False, False, 6)
             head.pack_start(titles, True, True, 0)
             self.play_btn = Gtk.Button(label="▶  PLAY")
             self.play_btn.get_style_context().add_class("play")
@@ -306,6 +355,23 @@ def gui_main():
             self.settings[key] = value
             save_settings(self.settings)
 
+        def disc(self):
+            return self.settings["discs"].get(self.settings["game"], "")
+
+        def set_disc(self, path):
+            gid = disc_game(path)
+            if gid in GAME_IDS:  # a disc goes to its own game, which the launcher then shows
+                self.settings["discs"][gid] = path
+                self.settings["game"] = gid
+                save_settings(self.settings)
+                self.game_btns[gid].set_active(True)
+
+        def on_game(self, btn, gid):
+            if btn.get_active() and self.settings["game"] != gid:
+                self.set("game", gid)
+                self.note("")
+                self.refresh()
+
         def refresh(self):
             st = status(self.settings)
             for key, (ok, msg) in st.items():
@@ -316,7 +382,9 @@ def gui_main():
                 ctx.remove_class("bad")
                 ctx.add_class("ok" if ok else "bad")
             self.play_btn.set_sensitive(all(ok for ok, _ in st.values()) and self.proc is None)
-            disc = self.settings.get("disc")
+            for b in self.game_btns.values():
+                b.set_sensitive(self.proc is None)
+            disc = self.disc()
             if st["disc"][0]:
                 try:
                     png, _ = sbkdisc.banner(disc)
@@ -366,7 +434,7 @@ def gui_main():
             dlg.destroy()
 
         def on_choose(self, _b):
-            dlg = Gtk.FileChooserDialog(title="Choose your Dragon Ball Z: Sagas, Budokai and Budokai 2 disc", transient_for=self, action=Gtk.FileChooserAction.OPEN)
+            dlg = Gtk.FileChooserDialog(title=f"Choose your {sbkdisc.GAMES[self.settings['game']][0]} disc", transient_for=self, action=Gtk.FileChooserAction.OPEN)
             dlg.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Open", Gtk.ResponseType.OK)
             f = Gtk.FileFilter()
             f.set_name("GameCube disc or archive (iso, nkit.iso, gcm, 7z, zip)")
@@ -378,7 +446,7 @@ def gui_main():
             if not path:
                 return
             if sbkdisc.is_disc(path):
-                self.set("disc", path)
+                self.set_disc(path)
                 ok, msg = check_disc(path)
                 self.note(("Disc ready: " if ok else "Wrong disc: ") + msg)
                 self.refresh()
@@ -387,15 +455,15 @@ def gui_main():
             def done(rc, out):
                 lines = [l for l in out.splitlines() if l.startswith("/")]
                 if rc == 0 and lines:
-                    self.set("disc", lines[-1])
+                    self.set_disc(lines[-1])
                 self.note("Disc unpacked into the work folder." if rc == 0 else "That archive did not hold the right disc.")
                 self.refresh()
             self.run_logged("Unpacking the disc", [sys.executable, "-I", str(ROOT / "scripts/sbkdisc.py"), "import", path], done)
 
         def on_setup(self, _b):
             argv = [str(ROOT / "scripts/setup.sh")]
-            if check_disc(self.settings.get("disc"))[0]:
-                argv.append(self.settings["disc"])
+            if check_disc(self.disc())[0]:
+                argv.append(self.disc())
 
             def done(rc, _out):
                 self.note("Set up finished." if rc == 0 else "Set up stopped; the log shows why.")
@@ -408,10 +476,10 @@ def gui_main():
             logs.mkdir(parents=True, exist_ok=True)
             self.log_path = logs / time.strftime("run-%Y%m%d-%H%M%S.log")
             log = open(self.log_path, "w")
-            self.proc = subprocess.Popen([str(ROOT / "scripts/run.sh"), self.settings["disc"]], cwd=ROOT,
+            self.proc = subprocess.Popen([str(ROOT / "scripts/run.sh"), self.disc()], cwd=ROOT,
                                          stdout=log, stderr=subprocess.STDOUT, env=dict(os.environ, SBK_WORK=str(WORK)))
             log.close()
-            self.note("Playing… (close the game window to come back here)")
+            self.note(f"Playing {SHORT[self.settings['game']]}… (close the game window to come back here)")
             self.refresh()
             GLib.timeout_add(500, self.poll_game)
 
@@ -449,7 +517,7 @@ def gui_main():
             dlg.destroy()
 
         def on_saves(self, _b):
-            saves = WORK / "saves"
+            saves = WORK / "saves" / self.settings["game"]
             saves.mkdir(parents=True, exist_ok=True)
             subprocess.Popen(["xdg-open", str(saves)])
 

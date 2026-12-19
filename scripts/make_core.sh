@@ -7,8 +7,10 @@
 #
 #   scripts/make_core.sh /path/to/game.iso
 #
-# One lift, one module: main.dol (this game has no REL modules). The Direct GX
-# profile (lift/dgx.json) comes from the lifter's dgx_game.py.
+# One lift, one module: main.dol (these games have no REL modules). The game is
+# the disc's; its lift profile and Direct GX descriptor are in lift/<game id>/
+# (the descriptor comes from the lifter's dgx_game.py), and the lift goes to
+# $WORK/<game id>/ppc. A game with no profile yet is refused with that reason.
 #
 # The core is compiled at -O2 (SBK_OPT=O0..O3 overrides; the lifter's own
 # default is O0, a debugging build).
@@ -34,14 +36,21 @@ if [ -z "${NIMBUS_LIFTER:-}" ] && [ "$(git -C "$LIFTER" rev-parse HEAD)" != "$KI
   git -C "$LIFTER" checkout -q "$KIT_COMMIT"
 fi
 "$LIFTER/nimbus-lift" --verify >/dev/null
-cp "$REPO_ROOT"/lift/*.json "$WORK/"
-OUT="$WORK/ppc"
+GAME="$(python3 -I "$REPO_ROOT/scripts/sbkdisc.py" info "$DISC" | cut -d" " -f1)"
+GW="$WORK/$GAME"
+if [ ! -f "$REPO_ROOT/lift/$GAME/lift-profile.json" ]; then
+  echo "make_core: $GAME has no lift profile yet (lift/README.md); put a core you have in $GW/core/ instead" >&2
+  exit 1
+fi
+mkdir -p "$GW"
+cp "$REPO_ROOT/lift/$GAME"/*.json "$GW/"
+OUT="$GW/ppc"
 if [ -e "$OUT" ]; then
   echo "make_core: $OUT already exists; remove it (or set SBK_WORK) to relift" >&2
   exit 1
 fi
 echo "make_core: lifting $DISC (Nimbus Lifter $(git -C "$LIFTER" rev-parse --short HEAD 2>/dev/null || echo local)) -> $OUT"
-(cd "$WORK" && "$LIFTER/nimbus-lift" --profile "$WORK/lift-profile.json" --input "$DISC" --out "$OUT" --compile --opt "${SBK_OPT:-O2}" --jobs "${JOBS:-$(nproc)}")
+(cd "$GW" && "$LIFTER/nimbus-lift" --profile "$GW/lift-profile.json" --input "$DISC" --out "$OUT" --compile --opt "${SBK_OPT:-O2}" --jobs "${JOBS:-$(nproc)}")
 
 python3 - "$OUT/result.json" <<'PY'
 import json, sys
