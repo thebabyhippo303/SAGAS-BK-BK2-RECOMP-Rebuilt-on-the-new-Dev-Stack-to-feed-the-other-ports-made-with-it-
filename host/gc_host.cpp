@@ -70,6 +70,11 @@
 #include "gc_disc.h"
 #include "gc_lan.h"
 #include "os.h"
+#if defined(__ANDROID__)
+#include <android/dlext.h>
+#include <sys/sendfile.h>
+extern "C" void sbk_android_renderer_loaded(const char* path);
+#endif
 #include "gx_abi.h"
 #include "hashi/gc_dev.h"
 
@@ -289,6 +294,9 @@ class EopSession {
     bool open(const std::string& lib_path, const uint8_t* ram, uint32_t ram_bytes,
               const std::string& output_dir) {
         lib_ = dlopen(lib_path.c_str(), RTLD_NOW | RTLD_LOCAL);
+#if defined(__ANDROID__)
+        if (lib_) sbk_android_renderer_loaded(lib_path.c_str());   // android_main.cpp: the drawing surface's state so far
+#endif
         if (!lib_) {
             std::fprintf(stderr, "sbk-gc: cannot load Eye of Providence (%s): %s\n",
                          lib_path.c_str(), dlerror());
@@ -3746,7 +3754,7 @@ bool card_load(Machine& m, const std::string& path) {
     return true;
 }
 
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__ANDROID__)
 // ------------------------------------------------------------ huge pages
 // From the Nimbus host (hugetext / hugeram). The core's code is ~150 MiB, far
 // beyond what 4 KiB iTLB entries cover, so the CPU thread would pay
@@ -3978,7 +3986,7 @@ void apply_placement(Placement& p) {
 }
 
 #else
-// Windows: no huge-page remapping of the core's code and no core placement (both use Linux interfaces).
+// Windows and Android: no huge-page remapping of the core's code and no core placement.
 void hugetext(uintptr_t) {}
 void hugeram(u8*, size_t) {}
 struct Placement { bool active = false; };
@@ -3987,11 +3995,39 @@ void apply_placement(Placement&) {}
 #endif
 
 // ------------------------------------------------------------ cores
+#if defined(__ANDROID__)
+void* android_load_core(const std::string& path) {
+    const int in = open(path.c_str(), O_RDONLY | O_CLOEXEC);
+    if (in < 0) return nullptr;
+    struct stat st{};
+    fstat(in, &st);
+    const int mem = memfd_create("sbk-core", MFD_CLOEXEC);
+    off_t off = 0;
+    bool ok = mem >= 0 && ftruncate(mem, st.st_size) == 0;
+    while (ok && off < st.st_size) {
+        const ssize_t n = sendfile(mem, in, &off, size_t(st.st_size - off));
+        if (n <= 0) ok = false;
+    }
+    close(in);
+    if (!ok) { if (mem >= 0) close(mem); return nullptr; }
+    android_dlextinfo ext{};
+    ext.flags = ANDROID_DLEXT_USE_LIBRARY_FD;
+    ext.library_fd = mem;
+    void* lib = android_dlopen_ext(path.c_str(), RTLD_NOW | RTLD_LOCAL, &ext);
+    close(mem);   // (the mapping keeps the memory)
+    return lib;
+}
+#endif
+
 Core load_core(const std::string& path, const std::string& prefix = "") {
     Core c;
     c.path = path;
     c.prefix = prefix;
+#if defined(__ANDROID__)
+    c.lib = android_load_core(path);
+#else
     c.lib = dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
+#endif
     if (!c.lib) die(std::string("cannot load lifted core: ") + dlerror());
     // Kit 07 cores export nimbus_get_module; the Nimbus 2.4 GameCube cores export the same descriptor
     // (layout 3) as staticrecomp_get_module.
@@ -4065,6 +4101,25 @@ bool in_core_text(uintptr_t pc) {
     return false;
 }
 
+#if defined(__aarch64__) && defined(__linux__)
+// arm64 cores resume every faulting guest access at the address their exception table gives; nothing is decoded here.
+using Ctx = ucontext_t;
+using greg_t = unsigned long long;
+greg_t& rip(Ctx* uc) { return reinterpret_cast<greg_t&>(uc->uc_mcontext.pc); }
+bool guest_fault(Ctx* uc, uintptr_t at) {
+    if (at - base >= (1ull << 32)) return false;
+    const uintptr_t pc = uintptr_t(rip(uc));
+    auto it = std::lower_bound(fixups.begin(), fixups.end(), std::make_pair(pc, uintptr_t(0)));
+    if (it == fixups.end() || it->first != pc) return false;
+    rip(uc) = greg_t(it->second);
+    ++faults;
+    return true;
+}
+void on_segv(int sig, siginfo_t* si, void* ucv) {
+    if (guest_fault(static_cast<ucontext_t*>(ucv), uintptr_t(si->si_addr))) return;
+    signal(sig, SIG_DFL); // not a guest access: crash as before
+}
+#endif
 #if defined(__x86_64__) && (defined(__linux__) || defined(_WIN32))
 #ifdef _WIN32
 using Ctx = CONTEXT; // the faulting thread's registers, from the vectored exception handler
@@ -4262,7 +4317,7 @@ void* map_windows(uintptr_t fixed_ram, u32 ram_size, std::string& error) {
 // Sets up fastmem for a core that exports sagas_fastmem_base. Guest RAM ends up
 // shared between the fastmem views and the core's fixed RAM window (returned).
 u8* setup(void* lib, NimbusCPU* c, uintptr_t fixed_ram, u32 ram_size, std::string& error) {
-#if !(defined(__x86_64__) && (defined(__linux__) || defined(_WIN32)))
+#if !((defined(__x86_64__) || defined(__aarch64__)) && (defined(__linux__) || defined(_WIN32)))
     (void)lib; (void)c; (void)fixed_ram; (void)ram_size;
     error = "this core needs fastmem, which this host implements on Linux x86-64 only so far";
     return nullptr;
@@ -4275,14 +4330,23 @@ u8* setup(void* lib, NimbusCPU* c, uintptr_t fixed_ram, u32 ram_size, std::strin
 #ifdef _WIN32
     pe_text(lib);
 #else
+#if defined(__ANDROID__)   // (bionic has no dlinfo: the module that holds one of the core's symbols)
+    Dl_info di{};
+    if (dladdr(dlsym(lib, "sagas_fastmem_base"), &di) && di.dli_fbase)
+        dl_iterate_phdr(text_cb, di.dli_fbase);
+#else
     struct link_map* lm = nullptr;
     if (dlinfo(lib, RTLD_DI_LINKMAP, &lm) == 0 && lm) dl_iterate_phdr(text_cb, reinterpret_cast<void*>(lm->l_addr));
+#endif
 #endif
     rd64 = slow<decltype(rd64)>(lib, "mem_read64_slow"); rd32 = slow<decltype(rd32)>(lib, "mem_read32_slow");
     rd16 = slow<decltype(rd16)>(lib, "mem_read16_slow"); rd8 = slow<decltype(rd8)>(lib, "mem_read8_slow");
     wr64 = slow<decltype(wr64)>(lib, "mem_write64_slow"); wr32 = slow<decltype(wr32)>(lib, "mem_write32_slow");
     wr16 = slow<decltype(wr16)>(lib, "mem_write16_slow"); wr8 = slow<decltype(wr8)>(lib, "mem_write8_slow");
     if (!(rd64 && rd32 && rd16 && rd8 && wr64 && wr32 && wr16 && wr8)) rd32 = nullptr; // exception table only
+#if defined(__aarch64__)
+    rd32 = nullptr; // arm64 cores: the exception table resumes every faulting access
+#endif
 #ifdef _WIN32
     void* want = map_windows(fixed_ram, ram_size, error);
     if (!want) return nullptr;
@@ -4312,10 +4376,18 @@ u8* setup(void* lib, NimbusCPU* c, uintptr_t fixed_ram, u32 ram_size, std::strin
 #ifdef _WIN32
     if (!AddVectoredExceptionHandler(1, on_fault)) { error = "fastmem: cannot install the fault handler"; return nullptr; }
 #else
+#if defined(__ANDROID__)
+    // Android delivers the fault on the thread's alternate stack, which is small, and the slow path a fault resumes into
+    // can be deep: give the CPU thread a large one.
+    { static u8 fault_stack[1 << 20]; stack_t ss{}; ss.ss_sp = fault_stack; ss.ss_size = sizeof fault_stack; sigaltstack(&ss, nullptr); }
+#endif
     struct sigaction sa;
     std::memset(&sa, 0, sizeof sa);
     sa.sa_sigaction = on_segv;
     sa.sa_flags = SA_SIGINFO | SA_NODEFER;
+#if defined(__ANDROID__)
+    sa.sa_flags |= SA_ONSTACK;
+#endif
     sigemptyset(&sa.sa_mask);
     if (sigaction(SIGSEGV, &sa, nullptr)) { error = "fastmem: sigaction"; return nullptr; }
 #endif

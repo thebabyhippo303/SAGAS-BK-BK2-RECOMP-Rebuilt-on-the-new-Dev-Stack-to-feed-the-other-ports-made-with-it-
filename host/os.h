@@ -61,6 +61,7 @@ inline int sbk_mkdir(const char* path) { return CreateDirectoryW(sbk_wide(path).
 #else
 #include <dlfcn.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <unistd.h>
 inline std::string sbk_self_path() { return "/proc/self/exe"; }
 inline std::string sbk_host_name() {

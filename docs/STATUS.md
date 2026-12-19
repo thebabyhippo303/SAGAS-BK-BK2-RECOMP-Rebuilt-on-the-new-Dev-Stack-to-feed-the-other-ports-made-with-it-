@@ -119,7 +119,23 @@
   and checked LLVM-MinGW and Eye of Providence 0.1.7 for Windows and built the host (77 seconds); with the Budokai 2
   core put in `..\work\GZ3E70\core`, `scripts\launcher.cmd` opened the launcher (renderer "Eye of Providence 0.1.7
   (release)", host "built"), Choose disc took the disc, and PLAY started Budokai 2 at 60 FPS.
+- Android (arm64). The host builds with the NDK as the app's `libmain.so` and runs as SDL's main in its own process,
+  one process per game start. Android does not let an app run code from its data folder, so the core the player
+  supplies is copied into memory and loaded from there; the disc is read through the file descriptor Android hands
+  the app; on arm64 a fault in a core's guest access resumes through the core's own table of guest accesses, on a
+  separate signal stack. Played on a Retroid Pocket 5 (Android 13, Snapdragon 865) through the app's own launcher,
+  with the 2.4 Android Budokai 2 core and Eye of Providence 0.1.7 built for Android: Budokai 2 chosen, the disc and
+  the core chosen with Choose disc and Choose core, PLAY. With the device's own controls, one press at a time: the
+  card created ("Save data successfully created."), Dueling, 1P vs COM, Goku vs Goku on the island at 60 FPS
+  (the intro movie dips to about 45 FPS); START in the fight brought up "1P PAUSE"; QUIT in Eye of Providence's
+  menu went back to the launcher ("Game closed."). The app installed again over itself as an update kept the disc,
+  the core and the card: Load Game read the save. LOCAL 2 PLAYERS with a second controller (a virtual one) beside
+  the device's own: 1P vs 2P, the second controller moved only the 2P cursor (Goku to Gohan) and confirmed Gohan,
+  the device's controls confirmed Goku; in the fight at 60 FPS the second controller walked Gohan up to Goku, then
+  the device's controls walked Goku back. Not yet on Android: LAN (it needs two Android devices: a PC runs a
+  different core and host, which the LAN check refuses), Budokai and Sagas.
 
 ## Not done yet
 
-LAN play between two machines; Windows packages; Android; lifting the cores with the Nimbus Lifter.
+LAN play between two machines; LAN on Android; Windows packages; an Android package and the Eye of Providence
+Android release; lifting the cores with the Nimbus Lifter.
