@@ -140,7 +140,18 @@
   update: the launcher shows "Eye of Providence 0.1.8 (included)", and Budokai 2 went from PLAY through Load Game (the
   card from before the update), Dueling and 1P vs COM to a fight at 60 FPS, where the device's START brought up
   "1P PAUSE". The desktop builds stay on 0.1.7 (0.1.8 changes nothing there).
+- Budokai and Sagas on Android, with the 2.4 Android cores (Budokai `c19a6-bolt`, Sagas `c19a3-bolt`), through the app's
+  launcher on the Retroid Pocket 5. Budokai: New Game, its card file created ("Save file successfully created"), Duel,
+  1P vs COM, Goku vs Krillin on Grassland at 60 FPS; START brought up "1P PAUSE". Sagas first stopped right after its
+  start: the game polls a hardware register (EXI, 0xCC00680C) from a loop the core's exception table does not list
+  (BOLT moved it), and on arm64 the host only resumed faults through the table. The host now completes such an
+  access itself, as on x86: it decodes the one A64 load or store, runs it through the core's slow path and steps
+  over it; the table still comes first. A fault neither knows now leaves one line in the log saying what was
+  touched and by which code, and the app keeps its log where it can be copied off the device
+  (`Android/data/org.nimbusrecomp.sbk/files/logs/last-run.log`). Sagas then: its copyright screen, title, Play Sagas,
+  the card read, Normal, One Player, The Arrival, its movie, and Goku running in the field on the device's stick at
+  the game's 30 FPS (about 3x headroom).
 
 ## Not done yet
 
-LAN play between two machines; LAN on Android; Windows packages; an Android package; lifting the cores with the Nimbus Lifter.
+LAN play between two machines; LAN on Android (it needs two Android devices); Windows packages; an Android package; lifting the cores with the Nimbus Lifter.

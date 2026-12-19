@@ -4067,6 +4067,7 @@ std::vector<std::pair<uintptr_t, uintptr_t>> fixups;   // faulting instruction -
 struct Range { uintptr_t lo, hi; };
 Range text[16];
 int ntext = 0;
+uintptr_t core_base = 0;   // where the core is loaded: crash reports give code addresses relative to it
 u64 (*rd64)(NimbusCPU*, u32) = nullptr;
 u32 (*rd32)(NimbusCPU*, u32) = nullptr;
 u16 (*rd16)(NimbusCPU*, u32) = nullptr;
@@ -4106,17 +4107,79 @@ bool in_core_text(uintptr_t pc) {
 using Ctx = ucontext_t;
 using greg_t = unsigned long long;
 greg_t& rip(Ctx* uc) { return reinterpret_cast<greg_t&>(uc->uc_mcontext.pc); }
+// A guest access the exception table does not list (BOLT moves code away from its entries; a core's hot loops can
+// have none): one plain A64 load or store of 1 to 8 bytes, completed through the core's slow path and stepped over.
+// A load leaves the bytes in memory order, as a load from guest RAM would (the core swaps after); a store's register
+// holds them in memory order too. Writeback and pair forms are not core fastmem accesses: false.
+bool emulate(Ctx* uc, uintptr_t at) {
+    const u32 insn = *reinterpret_cast<const u32*>(uintptr_t(rip(uc)));
+    if (((insn >> 27) & 7) != 7 || ((insn >> 26) & 1)) return false; // load/store, general registers
+    const u32 form = (insn >> 24) & 3, mid = (insn >> 10) & 3, bit21 = (insn >> 21) & 1;
+    const bool uimm = form == 1, regoff = form == 0 && bit21 && mid == 2, unscaled = form == 0 && !bit21 && mid == 0;
+    if (!uimm && !regoff && !unscaled) return false;
+    const unsigned size = insn >> 30, opc = (insn >> 22) & 3, rt = insn & 31, n = 1u << size, bits = 8 * n;
+    if ((opc == 2 && size == 3) || (opc == 3 && size >= 2)) return false; // prefetch, unallocated
+    const u32 addr = u32(at - base);
+    auto& x = uc->uc_mcontext.regs;
+    auto swap = [n](u64 v) -> u64 {
+        return n == 8 ? __builtin_bswap64(v) : n == 4 ? u64(__builtin_bswap32(u32(v))) : n == 2 ? u64(__builtin_bswap16(u16(v))) : u64(u8(v));
+    };
+    if (opc == 0) { // store: the guest value is the register's bytes in memory order
+        const u64 v = swap(rt == 31 ? 0 : u64(x[rt]));
+        if ((addr & 0x0FFFF000u) == 0x0C008000u && gp_direct && *gp_direct && gp_n && *gp_n + n <= gp_cap) {
+            for (unsigned i = 0; i < n; ++i) gp_buf[*gp_n + i] = u8(v >> (8 * (n - 1 - i))); // gather pipe
+            *gp_n += n;
+        } else if (n == 1) wr8(cpu, addr, u8(v));
+        else if (n == 2) wr16(cpu, addr, u16(v));
+        else if (n == 4) wr32(cpu, addr, u32(v));
+        else wr64(cpu, addr, v);
+    } else {
+        const u64 g = n == 8 ? rd64(cpu, addr) : n == 4 ? u64(rd32(cpu, addr)) : n == 2 ? u64(rd16(cpu, addr)) : u64(rd8(cpu, addr));
+        u64 r = swap(g);
+        if (opc == 2) r = u64(int64_t(r << (64 - bits)) >> (64 - bits));                 // LDRS to 64 bits
+        else if (opc == 3) r = u64(u32(int32_t(u32(r) << (32 - bits)) >> (32 - bits)));  // LDRS to 32 bits
+        if (rt != 31) x[rt] = r;
+    }
+    rip(uc) += 4;
+    ++emulated;
+    return true;
+}
 bool guest_fault(Ctx* uc, uintptr_t at) {
     if (at - base >= (1ull << 32)) return false;
     const uintptr_t pc = uintptr_t(rip(uc));
     auto it = std::lower_bound(fixups.begin(), fixups.end(), std::make_pair(pc, uintptr_t(0)));
-    if (it == fixups.end() || it->first != pc) return false;
-    rip(uc) = greg_t(it->second);
-    ++faults;
-    return true;
+    if (it != fixups.end() && it->first == pc) {
+        rip(uc) = greg_t(it->second);
+        ++faults;
+        return true;
+    }
+    if (rd32 && in_core_text(pc) && emulate(uc, at)) { ++faults; return true; }
+    return false;
+}
+// One line in the log before a crash the fault handler does not resume: what was touched and by which code
+// (async-signal-safe: no allocation, one write).
+void report_fault(uintptr_t at, uintptr_t pc) {
+    char b[200];
+    size_t n = 0;
+    auto put = [&](const char* t) { while (*t && n < sizeof b - 1) b[n++] = *t++; };
+    auto hex = [&](uintptr_t v) {
+        char t[19] = "0x";
+        int d = 1;
+        for (uintptr_t w = v; w >>= 4;) ++d;
+        for (int i = d; i-- > 0; v >>= 4) t[2 + i] = "0123456789abcdef"[v & 15];
+        t[2 + d] = 0;
+        put(t);
+    };
+    put("crash: memory fault at "); hex(at);
+    if (at - base < (1ull << 32)) { put(" (guest address "); hex(at - base); put(", an access neither the core's exception table nor the decoder knows)"); }
+    put(" by code at "); hex(pc);
+    if (in_core_text(pc) && core_base) { put(" (core + "); hex(pc - core_base); put(")"); }
+    b[n++] = '\n';
+    (void)!write(2, b, n);
 }
 void on_segv(int sig, siginfo_t* si, void* ucv) {
     if (guest_fault(static_cast<ucontext_t*>(ucv), uintptr_t(si->si_addr))) return;
+    report_fault(uintptr_t(si->si_addr), uintptr_t(rip(static_cast<ucontext_t*>(ucv))));
     signal(sig, SIG_DFL); // not a guest access: crash as before
 }
 #endif
@@ -4332,8 +4395,10 @@ u8* setup(void* lib, NimbusCPU* c, uintptr_t fixed_ram, u32 ram_size, std::strin
 #else
 #if defined(__ANDROID__)   // (bionic has no dlinfo: the module that holds one of the core's symbols)
     Dl_info di{};
-    if (dladdr(dlsym(lib, "sagas_fastmem_base"), &di) && di.dli_fbase)
+    if (dladdr(dlsym(lib, "sagas_fastmem_base"), &di) && di.dli_fbase) {
+        core_base = reinterpret_cast<uintptr_t>(di.dli_fbase);
         dl_iterate_phdr(text_cb, di.dli_fbase);
+    }
 #else
     struct link_map* lm = nullptr;
     if (dlinfo(lib, RTLD_DI_LINKMAP, &lm) == 0 && lm) dl_iterate_phdr(text_cb, reinterpret_cast<void*>(lm->l_addr));
@@ -4344,9 +4409,6 @@ u8* setup(void* lib, NimbusCPU* c, uintptr_t fixed_ram, u32 ram_size, std::strin
     wr64 = slow<decltype(wr64)>(lib, "mem_write64_slow"); wr32 = slow<decltype(wr32)>(lib, "mem_write32_slow");
     wr16 = slow<decltype(wr16)>(lib, "mem_write16_slow"); wr8 = slow<decltype(wr8)>(lib, "mem_write8_slow");
     if (!(rd64 && rd32 && rd16 && rd8 && wr64 && wr32 && wr16 && wr8)) rd32 = nullptr; // exception table only
-#if defined(__aarch64__)
-    rd32 = nullptr; // arm64 cores: the exception table resumes every faulting access
-#endif
 #ifdef _WIN32
     void* want = map_windows(fixed_ram, ram_size, error);
     if (!want) return nullptr;
