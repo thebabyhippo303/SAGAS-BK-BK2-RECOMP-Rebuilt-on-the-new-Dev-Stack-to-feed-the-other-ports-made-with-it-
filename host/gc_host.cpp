@@ -42,6 +42,7 @@
 #include <dirent.h>
 #include <link.h>
 #include <dlfcn.h>
+#include <functional>
 #include <ucontext.h>
 #include <signal.h>
 #include <fcntl.h>
@@ -4240,6 +4241,45 @@ size_t core_for_pc(Machine& m, u32 pc) {
 
 } // namespace
 
+// ------------------------------------------------- the 2.4 core bridge
+// Nimbus 2.4 cores with matched C ("strands"): the host loop runs on the
+// core's own fibers (sagas_bridge_run), so a matched C function that calls
+// guest code runs in place. When the cycle budget runs out deep inside matched
+// C, the core calls host_service instead of returning: it charges the cycles
+// used so far, gives the core a new budget, flushes the typed GX records and
+// takes due device events. It returns 0 when the loop itself is needed (an
+// interrupt the guest can take, quit), and the core then returns as usual.
+// Adapted from the Nimbus 2.4 GameCube host (same owner).
+s64 g_slice_budget = 0;            // the budget the running slice was given (refreshed by host_service)
+unsigned g_service_streak = 0;     // services since the loop last ran; bounded so the loop gets its turn
+volatile int* g_irq_pending = nullptr; // the core's nimbus_irq_pending (stage EE cores), or null
+std::function<void()> g_run_loop;
+
+void publish_irq(Machine& m) {
+    if (g_irq_pending) *g_irq_pending = ((m.pi_cause & m.pi_mask) != 0 || m.dec_pending) ? 1 : 0;
+}
+
+int host_service(NimbusCPU* c) {
+    Machine& m = *g_machine;
+    if (++g_service_streak > 64) return 0;
+    const s64 used = g_slice_budget - c->downcount;
+    if (used > 0) m.now += u64(used);
+    m.cpu.timebase = m.tb_base + m.now / kTbRatio;
+    gx_flush(m);
+    if (m.now >= m.next_event_at()) fire_events(m);
+    pe_poll(m);
+    cp_update_irq(m);
+    publish_irq(m);
+    const u64 nxt = m.next_event_at();
+    g_slice_budget = s64(std::max<u64>(1, std::min<u64>(nxt > m.now ? nxt - m.now : 1, kSliceCycles)));
+    c->downcount = g_slice_budget;
+    if (m.quit) return 0;
+    if ((c->msr & kMsrEE) && ((m.pi_cause & m.pi_mask) || m.dec_pending)) return 0;
+    return 1;
+}
+
+void strand_body() { g_run_loop(); }
+
 int main(int argc, char** argv) {
     Options opt = parse_options(argc, argv);
     Machine m;
@@ -4437,6 +4477,7 @@ int main(int argc, char** argv) {
         }
     }
 
+    auto run_loop = [&]() {
     while (!m.quit) {
         if (m.eop.closed()) {
             m.quit = true;
@@ -4502,6 +4543,9 @@ int main(int argc, char** argv) {
         const u64 to_ev = nxt_ev > m.now ? nxt_ev - m.now : 0;
         const s64 budget = s64(std::min<u64>(to_ev, kSliceCycles));
         m.cpu.downcount = budget;
+        g_slice_budget = budget;
+        g_service_streak = 0;
+        publish_irq(m);
         const u64 before_pc = m.cpu.pc;
         for (u32 wp : watch_pcs)
             if (before_pc == wp && last_pc != wp)
@@ -4530,7 +4574,7 @@ int main(int argc, char** argv) {
             }
             die(buf);
         }
-        s64 consumed = budget - m.cpu.downcount;
+        s64 consumed = g_slice_budget - m.cpu.downcount;
         if (consumed < 1) consumed = 1;
         m.now += std::max<u64>(u64(consumed), m.slice_extra); // device stalls are part of the slice
         m.slice_extra = 0;
@@ -4633,6 +4677,20 @@ int main(int argc, char** argv) {
                 last_skip = m.idle_skipped; last_slept = m.slept; last_gpu_wait = m.gpu_wait_s;
             }
         }
+    }
+    };
+    g_run_loop = run_loop;
+    g_irq_pending = static_cast<volatile int*>(dlsym(m.core_lib, "nimbus_irq_pending"));
+    using BridgeRun = int (*)(void (*)());
+    using SetService = void (*)(int (*)(NimbusCPU*));
+    auto bridge_run = reinterpret_cast<BridgeRun>(dlsym(m.core_lib, "sagas_bridge_run"));
+    if (auto set_service = reinterpret_cast<SetService>(dlsym(m.core_lib, "sagas_bridge_set_service")))
+        set_service(&host_service);
+    if (bridge_run && !BENV("SBK_NO_BRIDGE")) {
+        std::fprintf(stderr, "sbk-gc: running on the core's bridge (strands)\n");
+        if (!bridge_run(&strand_body)) run_loop();
+    } else {
+        run_loop();
     }
 
     card_flush(m);
