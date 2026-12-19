@@ -38,7 +38,9 @@ powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
 
 It downloads the pinned [LLVM-MinGW](https://github.com/mstorsjo/llvm-mingw) compiler and builds the host with it,
 downloads the Eye of Providence Windows release, and checks every download against its pinned SHA-256. Put each
-game's Windows core (`.dll`) in `..\work\<game id>\core\`, then start `scripts\launcher.cmd`: choose the game and
+game's Windows core (`.dll`) in `..\work\<game id>\core\` (for the Nimbus 2.4 cores: the released relinks; the
+original `c19wr1` DLLs export a missing function at an address outside themselves, and the host refuses them by name),
+then start `scripts\launcher.cmd`: choose the game and
 its disc, then PLAY. The launcher on Windows is the same window as on Linux; it needs no GTK. A GPU driver with
 Vulkan is required.
 

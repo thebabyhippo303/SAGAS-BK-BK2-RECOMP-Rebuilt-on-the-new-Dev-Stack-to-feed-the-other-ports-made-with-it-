@@ -151,6 +151,17 @@
   (`Android/data/org.nimbusrecomp.sbk/files/logs/last-run.log`). Sagas then: its copyright screen, title, Play Sagas,
   the card read, Normal, One Player, The Arrival, its movie, and Goku running in the field on the device's stick at
   the game's 30 FPS (about 3x headroom).
+- All three games on Windows through the launcher (Windows 11, RTX 2080 SUPER held at 175 W while games ran), each
+  disc chosen with Choose disc. Budokai: New Game, the card file created, Duel, 1P vs COM, Goku vs Krillin on Grassland
+  at 60 FPS, Return (Start) brought up "1P PAUSE". Writing the card file stalled the game for about a second (1 FPS on
+  the overlay, the CPU at 100%) before it went on. Sagas crashed right after its SDK banner with the 2.4 `c19wr1`
+  core: those DLLs export `sagas_hy_direct_run` at RVA 0x80000000, outside the image (an unresolved optional symbol),
+  and Sagas' direct-link path calls it. The released 2.4 relinks give it a return-zero body; with that DLL Sagas went
+  from its logos through Play Sagas, the card, Normal, One Player and The Arrival to Goku running in the field on the
+  keyboard's stick at 30 FPS. Budokai 2 on its relink: New Game, the card created, Dueling, 1P vs COM, Goku vs Goku on
+  the island at 60 FPS, "1P PAUSE". The host now refuses a Windows core that exports outside its own image, naming the
+  export, and prints one line before any crash it cannot resume; the launchers show that line (or a loud stop's reason)
+  instead of the log's last lines. Not yet on Windows: a controller, LOCAL 2 PLAYERS, LAN.
 
 ## Not done yet
 

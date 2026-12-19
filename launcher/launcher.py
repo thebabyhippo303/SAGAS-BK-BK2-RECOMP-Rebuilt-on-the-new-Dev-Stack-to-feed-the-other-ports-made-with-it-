@@ -153,6 +153,19 @@ def renderer_name(lib):
 _disc_cache = {}
 
 
+def stop_lines(log_text, rc):
+    """What to show when a game ends with an error: the host's crash report or loud stop, else the log's last lines."""
+    lines = log_text.strip().splitlines()
+    for line in reversed(lines):
+        if line.startswith("crash: "):
+            return [line]
+    if rc == 2:  # a loud stop: its reason is the host's last own line
+        for line in reversed(lines):
+            if line.startswith("sbk-gc: "):
+                return [line[len("sbk-gc: "):]]
+    return lines[-3:]
+
+
 def check_disc(path):
     if not path:
         return False, "no disc chosen"
@@ -587,7 +600,7 @@ def gui_main():
             elif rc == 0:
                 self.note("Game closed.")
             else:
-                tail = self.log_path.read_text(errors="replace").strip().splitlines()[-3:] if self.log_path else []
+                tail = stop_lines(self.log_path.read_text(errors="replace"), rc) if self.log_path else []
                 self.note(f"The game stopped (exit {rc}). Log: {self.log_path}\n" + "\n".join(tail))
             self.refresh()
             return False

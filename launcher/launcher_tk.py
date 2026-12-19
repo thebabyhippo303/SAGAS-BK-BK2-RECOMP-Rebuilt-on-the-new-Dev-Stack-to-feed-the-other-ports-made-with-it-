@@ -254,7 +254,7 @@ def main(L):
             note.configure(text="Game closed.")
         else:
             try:
-                tail = state["log"].read_text(errors="replace").strip().splitlines()[-3:]
+                tail = L.stop_lines(state["log"].read_text(errors="replace"), rc)
             except OSError:
                 tail = []
             note.configure(text=f"The game stopped (exit {rc}). Log: {state['log']}\n" + "\n".join(tail))

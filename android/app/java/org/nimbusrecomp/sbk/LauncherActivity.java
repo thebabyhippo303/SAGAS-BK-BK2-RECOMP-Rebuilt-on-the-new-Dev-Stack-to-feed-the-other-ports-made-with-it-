@@ -232,6 +232,8 @@ public class LauncherActivity extends Activity {
                     return l.substring("sbk-gc: LAN: ".length()).replace("LAN: ", "");
                 }
             }
+            for (int i = lines.size() - 1; i >= 0; i--)   // the host's crash report, when there is one
+                if (lines.get(i).startsWith("crash: ")) return "The game stopped: " + lines.get(i).substring(7);
             for (int i = lines.size() - 1; i >= 0 && i >= lines.size() - 40; i--) {
                 String l = lines.get(i);
                 if (l.startsWith("sbk-gc: stopped after")) return "Game closed.";

@@ -4029,6 +4029,27 @@ Core load_core(const std::string& path, const std::string& prefix = "") {
     c.lib = dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
 #endif
     if (!c.lib) die(std::string("cannot load lifted core: ") + dlerror());
+#ifdef _WIN32
+    // Some Windows core builds export an absent optional function at an address outside their own image (the PE
+    // form of an unresolved weak symbol); a call to it jumps into nothing. Refuse such a DLL by name.
+    {
+        const auto* b = static_cast<const unsigned char*>(c.lib);
+        const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(b + reinterpret_cast<const IMAGE_DOS_HEADER*>(b)->e_lfanew);
+        const IMAGE_DATA_DIRECTORY& dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT];
+        const DWORD image = nt->OptionalHeader.SizeOfImage;
+        if (dir.VirtualAddress && dir.Size) {
+            const auto* ex = reinterpret_cast<const IMAGE_EXPORT_DIRECTORY*>(b + dir.VirtualAddress);
+            const auto* fn = reinterpret_cast<const DWORD*>(b + ex->AddressOfFunctions);
+            const auto* names = reinterpret_cast<const DWORD*>(b + ex->AddressOfNames);
+            const auto* ords = reinterpret_cast<const WORD*>(b + ex->AddressOfNameOrdinals);
+            for (DWORD i = 0; i < ex->NumberOfNames; ++i)
+                if (fn[ords[i]] >= image)
+                    die(std::string("this core DLL exports ") + reinterpret_cast<const char*>(b + names[i]) +
+                        " outside its own image, so the game would crash when it calls it; use a core built with that "
+                        "function present (for the Nimbus 2.4 Windows cores: the released relinks): " + path);
+        }
+    }
+#endif
     // Kit 07 cores export nimbus_get_module; the Nimbus 2.4 GameCube cores export the same descriptor
     // (layout 3) as staticrecomp_get_module.
     using GetModule = const NimbusModule* (*)();
@@ -4293,8 +4314,18 @@ bool guest_fault(Ctx* uc, uintptr_t at) {
 LONG CALLBACK on_fault(EXCEPTION_POINTERS* e) {
     const EXCEPTION_RECORD* r = e->ExceptionRecord;
     if (r->ExceptionCode != EXCEPTION_ACCESS_VIOLATION || r->NumberParameters < 2) return EXCEPTION_CONTINUE_SEARCH;
-    return guest_fault(e->ContextRecord, uintptr_t(r->ExceptionInformation[1])) ? EXCEPTION_CONTINUE_EXECUTION
-                                                                                  : EXCEPTION_CONTINUE_SEARCH;
+    const uintptr_t at = uintptr_t(r->ExceptionInformation[1]);
+    if (guest_fault(e->ContextRecord, at)) return EXCEPTION_CONTINUE_EXECUTION;
+    // Not resumed: one line in the log before the crash (read 0, write 1, execute 8; code relative to the core).
+    const CONTEXT* c = e->ContextRecord;
+    const uintptr_t pc = uintptr_t(c->Rip), ret = c->Rsp ? *reinterpret_cast<const uintptr_t*>(c->Rsp) : 0;
+    auto rel = [](uintptr_t a) { return core_base && in_core_text(a) ? a - core_base : 0; };
+    std::fprintf(stderr, "crash: access violation (op %llu) at %p%s by code at %p (core + 0x%llx), [rsp] %p (core + 0x%llx)\n",
+                 (unsigned long long)r->ExceptionInformation[0], reinterpret_cast<void*>(at),
+                 at - base < (1ull << 32) ? " (guest window)" : "", reinterpret_cast<void*>(pc), (unsigned long long)rel(pc),
+                 reinterpret_cast<void*>(ret), (unsigned long long)rel(ret));
+    std::fflush(stderr);
+    return EXCEPTION_CONTINUE_SEARCH;
 }
 #else
 void on_segv(int sig, siginfo_t* si, void* ucv) {
@@ -4391,6 +4422,7 @@ u8* setup(void* lib, NimbusCPU* c, uintptr_t fixed_ram, u32 ram_size, std::strin
     auto ext = reinterpret_cast<ExtFn>(dlsym(lib, "sagas_fastmem_extable"));
     if (!ext) { error = "fastmem core without an exception table (sagas_fastmem_extable)"; return nullptr; }
 #ifdef _WIN32
+    core_base = reinterpret_cast<uintptr_t>(lib);
     pe_text(lib);
 #else
 #if defined(__ANDROID__)   // (bionic has no dlinfo: the module that holds one of the core's symbols)
