@@ -67,6 +67,15 @@
   Play Sagas, Normal, One Player, the Saiyan Saga's "The Arrival", its movie, and Goku under control in the field at the
   game's 30 FPS, running when the stick is held. All on the laptop, input one key at a time with a picture before each.
 
+- LOCAL 2 PLAYERS in the launcher, under PLAY: the game in one window with two players (Eye of Providence's
+  `NIMBUS_LOCAL_2P=both`): controller 1 is player 1, controller 2 player 2, and with one controller the keyboard is
+  player 2. Controllers are read whichever window has focus. PLAY stays one player. Budokai 2 started with LOCAL 2
+  PLAYERS on Linux with two controllers (virtual kernel pads), all input from the controllers: past the logos and the
+  intro movie with controller 1's START, Load Game ("Data successfully loaded."), the Main Menu, Dueling, 1P vs 2P;
+  at Select Characters controller 2 moved only the 2P cursor (Goku to Gohan), each player confirmed his own
+  fighter, and in the fight on the island at 60 FPS controller 2 walked Gohan to Goku and controller 1 walked Goku
+  back. With plain PLAY a controller did not reach the game in an earlier run; not looked into.
+
 ## Not done yet
 
 Menus and a fight in each of the three games, with input; the launcher for

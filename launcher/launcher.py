@@ -51,6 +51,9 @@ CONTROLS = [
     ("F3", "Performance overlay"),
     ("F11", "Full screen"),
 ]
+LOCAL2_TIP = ("Two players in one window. Controller 1 is player 1 and controller 2 is player 2; with one "
+              "controller the keyboard is player 2. Choose the game's two-player mode in its menus.")
+
 LAUNCH_TIP = "Keys follow the GameCube pad (Controls lists them). A controller works too."
 
 
@@ -268,7 +271,14 @@ def gui_main():
             self.play_btn = Gtk.Button(label="▶  PLAY")
             self.play_btn.get_style_context().add_class("play")
             self.play_btn.connect("clicked", self.on_play)
-            head.pack_end(self.play_btn, False, False, 0)
+            self.local2_btn = Gtk.Button(label="LOCAL 2 PLAYERS")
+            self.local2_btn.get_style_context().add_class("ghost")
+            self.local2_btn.set_tooltip_text(LOCAL2_TIP)
+            self.local2_btn.connect("clicked", self.on_play, True)
+            plays = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            plays.pack_start(self.play_btn, False, False, 0)
+            plays.pack_start(self.local2_btn, False, False, 0)
+            head.pack_end(plays, False, False, 0)
             outer.pack_start(head, False, False, 0)
 
             body = Gtk.Box(spacing=14)
@@ -382,6 +392,7 @@ def gui_main():
                 ctx.remove_class("bad")
                 ctx.add_class("ok" if ok else "bad")
             self.play_btn.set_sensitive(all(ok for ok, _ in st.values()) and self.proc is None)
+            self.local2_btn.set_sensitive(self.play_btn.get_sensitive())
             for b in self.game_btns.values():
                 b.set_sensitive(self.proc is None)
             disc = self.disc()
@@ -470,16 +481,21 @@ def gui_main():
                 self.refresh()
             self.run_logged("Setting up", argv, done)
 
-        def on_play(self, _b):
+        def on_play(self, _b, local2=False):
             write_renderer_settings(self.settings)
             logs = WORK / "logs"
             logs.mkdir(parents=True, exist_ok=True)
             self.log_path = logs / time.strftime("run-%Y%m%d-%H%M%S.log")
             log = open(self.log_path, "w")
+            env = dict(os.environ, SBK_WORK=str(WORK))
+            env.pop("NIMBUS_LOCAL_2P", None)
+            if local2:
+                env["NIMBUS_LOCAL_2P"] = "both"  # one window, two players (Eye of Providence)
             self.proc = subprocess.Popen([str(ROOT / "scripts/run.sh"), self.disc()], cwd=ROOT,
-                                         stdout=log, stderr=subprocess.STDOUT, env=dict(os.environ, SBK_WORK=str(WORK)))
+                                         stdout=log, stderr=subprocess.STDOUT, env=env)
             log.close()
-            self.note(f"Playing {SHORT[self.settings['game']]}… (close the game window to come back here)")
+            what = " with two players" if local2 else ""
+            self.note(f"Playing {SHORT[self.settings['game']]}{what}… (close the game window to come back here)")
             self.refresh()
             GLib.timeout_add(500, self.poll_game)
 
