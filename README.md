@@ -46,7 +46,8 @@ Vulkan is required.
 
 The Android app (arm64, Android 11 or later, a GPU with Vulkan) is built on Linux with `android/build.sh`: the
 Android NDK r29, build-tools 35 and a JDK 17 or later (the script's header lists what it needs). The APK holds the
-host, Eye of Providence's Android renderer with SDL3, and a launcher like the desktop one. In the launcher choose the
+host, Eye of Providence 0.1.8 for Android (the renderer with SDL3, downloaded from its release and checked against
+the pinned SHA-256), and a launcher like the desktop one. In the launcher choose the
 game, then Choose disc (the disc stays where it is; the app reads it through the permission Android gives) and
 Choose core (the game's Android core, copied into the app), then PLAY, LOCAL 2 PLAYERS, HOST ON LAN or JOIN ON LAN.
 In a game, the Eye of Providence button at the top left opens its menu; QUIT there goes back to the launcher.

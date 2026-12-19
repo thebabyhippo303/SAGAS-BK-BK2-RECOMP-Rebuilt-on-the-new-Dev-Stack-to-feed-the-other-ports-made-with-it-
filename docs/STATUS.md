@@ -134,8 +134,13 @@
   the device's controls confirmed Goku; in the fight at 60 FPS the second controller walked Gohan up to Goku, then
   the device's controls walked Goku back. Not yet on Android: LAN (it needs two Android devices: a PC runs a
   different core and host, which the LAN check refuses), Budokai and Sagas.
+- Eye of Providence 0.1.8 pinned for Android (tag commit `11ed42c`): its first Android release.
+  `android/build.sh` downloads `eye-of-providence-0.1.8-android-arm64.zip` and checks it against the pinned SHA-256; the
+  renderer keeps its usual name, `libsagas_live_graphics.so`. Built that way and installed on the Retroid Pocket 5 as an
+  update: the launcher shows "Eye of Providence 0.1.8 (included)", and Budokai 2 went from PLAY through Load Game (the
+  card from before the update), Dueling and 1P vs COM to a fight at 60 FPS, where the device's START brought up
+  "1P PAUSE". The desktop builds stay on 0.1.7 (0.1.8 changes nothing there).
 
 ## Not done yet
 
-LAN play between two machines; LAN on Android; Windows packages; an Android package and the Eye of Providence
-Android release; lifting the cores with the Nimbus Lifter.
+LAN play between two machines; LAN on Android; Windows packages; an Android package; lifting the cores with the Nimbus Lifter.
