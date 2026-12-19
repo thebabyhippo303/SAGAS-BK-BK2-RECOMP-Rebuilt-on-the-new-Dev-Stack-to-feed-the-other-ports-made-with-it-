@@ -104,7 +104,15 @@
   the controller's stick values for that port in place of the keyboard's (buttons from both count). The D-pad keys
   and the controller's stick work.
 
+- Windows x64. The host builds with LLVM-MinGW (cross-built on Linux here), Eye of Providence 0.1.6 builds for Windows
+  against the same patched Dawn (its Windows build, MSVC), and the launcher opens a Tk window where GTK is missing, with
+  `scripts/run.py` in place of `run.sh`. Played through that launcher on a Windows 11 PC (RTX 2080 SUPER), with the 2.4
+  Windows Budokai 2 core supplied and a local Eye of Providence build: Budokai 2 chosen, the disc chosen with Choose
+  disc (main.dol verified), PLAY, the game at 60 FPS on Vulkan with fastmem, keyboard input taking it past the card
+  notice and the logos into the intro movie (54 FPS there: that PC's CPU is near its limit in movies), closing the
+  window back to the launcher ("Game closed."), the game's output in the launcher's log. Not yet on Windows: a
+  controller, LOCAL 2 PLAYERS, LAN, Budokai and Sagas, an Eye of Providence Windows release, a Windows package.
+
 ## Not done yet
 
-LAN play between two machines, and Budokai and Sagas over LAN; Windows and
-Android; lifting the cores with the Nimbus Lifter.
+LAN play between two machines; Windows packages; Android; lifting the cores with the Nimbus Lifter.

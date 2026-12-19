@@ -109,8 +109,13 @@ def main(args):
     if not argv:
         print(f"run: {why}", file=sys.stderr)
         return 2
-    if WINDOWS:  # Windows has no exec: wait for the game and pass on how it ended
-        return subprocess.call(argv)
+    if WINDOWS:  # Windows has no exec: wait for the game and pass on how it ended (the host is a console program:
+        # no console window of its own, its output goes where run.py's goes)
+        out = {}
+        if sys.stdout is not None:  # hand the host our output (the launcher's log) explicitly: Windows passes no handles otherwise
+            sys.stdout.flush()
+            out = {"stdout": sys.stdout, "stderr": sys.stderr or sys.stdout}
+        return subprocess.call(argv, creationflags=subprocess.CREATE_NO_WINDOW, **out)
     os.execv(argv[0], argv)
 
 

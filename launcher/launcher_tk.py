@@ -32,10 +32,11 @@ def main(L):
     style.map("Play.TButton", background=[("disabled", "#4a4f5c"), ("active", "#ffb83d")])
     style.configure("Ghost.TButton", background=CARD, foreground=TEXT, padding=(10, 5))
     style.map("Ghost.TButton", background=[("active", "#252b3a"), ("disabled", CARD)], foreground=[("disabled", SUB)])
-    style.configure("Game.TRadiobutton", background=CARD, foreground=TEXT, padding=(10, 4), indicatoron=0)
-    style.map("Game.TRadiobutton", background=[("selected", ACCENT), ("active", "#252b3a")],
-              foreground=[("selected", "#1a1205")])
     style.configure("Card.TCheckbutton", background=CARD, foreground=TEXT)
+    style.configure("TCombobox", fieldbackground=CARD, background=CARD, foreground=TEXT, arrowcolor=TEXT)
+    style.map("TCombobox", fieldbackground=[("readonly", CARD)], foreground=[("readonly", TEXT)])
+    root.option_add("*TCombobox*Listbox.background", CARD)
+    root.option_add("*TCombobox*Listbox.foreground", TEXT)
 
     settings = L.load_settings()
     state = {"proc": None, "log": None, "lan": None, "stopped": False}
@@ -55,8 +56,9 @@ def main(L):
     game_var = tk.StringVar(value=settings["game"])
     game_btns = []
     for gid in L.GAME_IDS:
-        b = ttk.Radiobutton(picker, text=L.SHORT[gid], value=gid, variable=game_var, style="Game.TRadiobutton",
-                            command=lambda: on_game())
+        b = tk.Radiobutton(picker, text=L.SHORT[gid], value=gid, variable=game_var, indicatoron=0, command=lambda: on_game(),
+                           bg=CARD, fg=TEXT, selectcolor=ACCENT, activebackground="#252b3a", activeforeground=TEXT,
+                           relief="solid", bd=1, padx=12, pady=4, font=("Segoe UI", 10))
         b.pack(side="left", padx=(0, 6))
         game_btns.append(b)
     plays = ttk.Frame(head, style="Card.TFrame")
@@ -146,7 +148,8 @@ def main(L):
         lan_host_btn.configure(text="STOP LAN GAME" if lan_running else "HOST ON LAN")
         lan_host_btn.state(["!disabled"] if (lan_running or ready) else ["disabled"])
         for b in game_btns:
-            b.state(["!disabled"] if idle else ["disabled"])
+            b.configure(state="normal" if idle else "disabled",
+                        fg="#1a1205" if game_var.get() == b.cget("value") else TEXT)
 
     def on_game():
         settings["game"] = game_var.get()
