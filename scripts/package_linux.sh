@@ -186,7 +186,7 @@ if [ "$BUNDLED_CORES" = 0 ]; then
 fi
 
 echo "== compressing payload (tar + zstd)"
-tar -C "$STAGE" -cf - app | zstd -T0 -9 -q -o "$PAYLOAD"
+tar -C "$STAGE" --owner=0 --group=0 --numeric-owner -cf - app | zstd -T0 -9 -q -o "$PAYLOAD"
 PAYLOAD_SHA="$(sha256sum "$PAYLOAD" | awk '{print $1}')"
 
 echo "== assembling self-extracting executable: $OUT"
