@@ -5,9 +5,10 @@ descriptor (`dgx.json`) for the public [Nimbus Lifter](https://github.com/thebab
 Run `scripts/make_core.sh /path/to/game.iso` to lift and compile a game's core into
 `../work/<game id>/ppc`.
 
+- `GZEE70/` (Dragon Ball Z: Sagas) — present and verified with Nimbus Lifter `70c9e2c`.
 - `GD7E70/` (Dragon Ball Z: Budokai) — present and verified with Nimbus Lifter `70c9e2c`.
 - `GZ3E70/` (Dragon Ball Z: Budokai 2) — present and verified with Nimbus Lifter `70c9e2c`.
-- `GZEE70/` (Dragon Ball Z: Sagas) — pending build-machine verification.
 
-When a game's core has not been lifted yet, put a prebuilt Nimbus 2.4 core in
-`../work/<game id>/core/` and the launcher and `scripts/run.sh` will use it (see `docs/STATUS.md`).
+All three games lift from the USA disc's `main.dol` with no matched C required. If you prefer to use
+a prebuilt Nimbus 2.4 core instead of lifting locally, put it in `../work/<game id>/core/` and the
+launcher and `scripts/run.sh` will use it (see `docs/STATUS.md`).

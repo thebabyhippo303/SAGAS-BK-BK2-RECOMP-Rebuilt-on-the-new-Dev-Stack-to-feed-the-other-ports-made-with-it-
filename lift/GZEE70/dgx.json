@@ -1,0 +1,13 @@
+{
+  "gx_lib": [
+    "802DF000",
+    "802E6200"
+  ],
+  "GXBegin": "802E2CA8",
+  "GXBegin_sth": "802E2D54",
+  "gxdata": [
+    13,
+    -23240
+  ],
+  "GXBegin_count_reg": 30
+}

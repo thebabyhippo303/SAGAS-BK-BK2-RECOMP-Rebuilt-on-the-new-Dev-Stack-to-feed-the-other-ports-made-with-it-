@@ -85,6 +85,8 @@ constexpr u64 kCpuHz = 486000000ull;          // Gekko clock
 constexpr u64 kVIFieldCycles = kCpuHz / 60;   // one video field
 constexpr u32 kLcBase = 0xE0000000u;           // Gekko locked L1 cache (LCEnable), 16 KiB scratchpad
 constexpr u32 kLcSize = 0x4000u;
+constexpr u32 kVmemBase = 0x7E000000u;         // Dolphin OS virtual-memory window (VMInit), 32 MiB
+constexpr u32 kVmemSize = 0x02000000u;
 constexpr u64 kMmioAccessCycles = 60;          // an uncached Flipper register access stalls the CPU this long
 constexpr u64 kTbRatio = 12;                  // timebase/decrementer tick = bus/4 = CPU/12 (40.5 MHz)
 constexpr u64 kViHalfLineCycles = kCpuHz * 1001ull / (60000ull * 525ull); // one VI half-line
@@ -795,6 +797,8 @@ struct Machine {
     u64 tb_base = 0;               // timebase at guest cycle 0 (OSTime of power-on)
     u64 slice_extra = 0;           // cycles the current dispatch spent stalled on device registers
     std::array<u8, kLcSize> lc{};  // locked-cache contents
+    std::vector<u8> vmem_owned;    // backing store for portable (no-fastmem) cores' 32 MiB VMEM window
+    u8* vmem = nullptr;            // 32 MiB VMEM window (fastmem view or vmem_owned)
     u32 spr_store[1024]{}; // SPRG/BAT/HID0/... backing store for host SPRs
 
     // SI pads.
@@ -2743,6 +2747,12 @@ u64 ext_read(NimbusCPU* cpu, u32 addr, u8 size) {
         m.cpu.timebase = m.tb_base + (m.now + m.slice_extra) / kTbRatio;
         return mmio_read(m, addr & 0xFFFFFFu, size);
     }
+    if (m.vmem && addr >= kVmemBase && u64(addr) + size <= u64(kVmemBase) + kVmemSize) {
+        const u8* p = m.vmem + (addr - kVmemBase);
+        u64 v = 0;
+        for (u8 i = 0; i < size; ++i) v = (v << 8) | p[i];
+        return v;
+    }
     if (addr >= kLcBase && addr + size <= kLcBase + kLcSize) {
         const u8* p = m.lc.data() + (addr - kLcBase);
         u64 v = 0;
@@ -2786,6 +2796,11 @@ void ext_write(NimbusCPU* cpu, u32 addr, u64 value, u8 size) {
             return;
         }
         mmio_write(m, addr & 0xFFFFFFu, value, size);
+        return;
+    }
+    if (m.vmem && addr >= kVmemBase && u64(addr) + size <= u64(kVmemBase) + kVmemSize) {
+        u8* p = m.vmem + (addr - kVmemBase);
+        for (int i = int(size) - 1; i >= 0; --i, value >>= 8) p[i] = u8(value);
         return;
     }
     if (addr >= kLcBase && addr + size <= kLcBase + kLcSize) {
@@ -4081,7 +4096,6 @@ Core load_core(const std::string& path, const std::string& prefix = "") {
 // (same owner); Linux and Windows x86-64, other platforms stop loudly. On Windows the window is
 // placeholder reservations with section views and the faults arrive in a vectored exception handler.
 namespace fm {
-constexpr u32 kVmemBase = 0x7E000000u, kVmemSize = 0x02000000u;
 uintptr_t base = 0;
 NimbusCPU* cpu = nullptr;
 std::vector<std::pair<uintptr_t, uintptr_t>> fixups;   // faulting instruction -> resume address
@@ -4726,6 +4740,7 @@ int main(int argc, char** argv) {
         std::string fm_error;
         mapped = fm::setup(m.core_lib, &m.cpu, uintptr_t(*fixed_base), m.cpu.ram_size, fm_error);
         if (!mapped) die(fm_error);
+        m.vmem = reinterpret_cast<u8*>(fm::base + kVmemBase);
     } else {
 #ifdef _WIN32
         mapped = VirtualAlloc(reinterpret_cast<void*>(uintptr_t(*fixed_base)), m.cpu.ram_size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
@@ -4736,7 +4751,10 @@ int main(int argc, char** argv) {
         if (mapped == MAP_FAILED || mapped != reinterpret_cast<void*>(uintptr_t(*fixed_base)))
 #endif
             die("cannot reserve the fixed guest-RAM window (another mapping is in the way)");
+        m.vmem_owned.assign(kVmemSize, 0);
+        m.vmem = m.vmem_owned.data();
     }
+    if (auto** vp = reinterpret_cast<u8**>(dlsym(m.core_lib, "sagas_vmem"))) *vp = m.vmem;
     std::free(m.cpu.ram);
     m.cpu.ram = static_cast<u8*>(mapped);
     m.ram = m.cpu.ram;
@@ -4880,6 +4898,8 @@ int main(int argc, char** argv) {
     m.cpu.external_write32 = [](NimbusCPU*, u32, u32, u8) {};
     m.cpu.external_pointer = [](NimbusCPU*, u32 addr, u32 size) -> void* {
         Machine& mm = *g_machine;
+        if (mm.vmem && addr >= kVmemBase && u64(addr) + size <= u64(kVmemBase) + kVmemSize)
+            return mm.vmem + (addr - kVmemBase);
         if (addr >= kLcBase && u64(addr) + size <= u64(kLcBase) + kLcSize) return mm.lc.data() + (addr - kLcBase);
         return nullptr;
     };

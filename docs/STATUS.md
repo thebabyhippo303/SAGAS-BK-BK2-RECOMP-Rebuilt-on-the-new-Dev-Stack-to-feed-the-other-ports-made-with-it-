@@ -193,9 +193,9 @@
     (481.55 guest seconds, 480+ consecutive 24 MiB RAM hash checks, 0 desyncs). Quitting on Linux ended the RP5
     session cleanly with "The other player left."
 
-- Public Nimbus Lifter profiles (`lift/GZ3E70/`, `lift/GD7E70/`, pinned Nimbus Lifter `70c9e2c`), lifted and
-  compiled at `-O2` on Linux x86-64 and played through the launcher with Eye of Providence 0.1.7 in a fresh
-  isolated work folder (no supplied 2.4 cores):
+- Public Nimbus Lifter profiles (`lift/GZ3E70/`, `lift/GD7E70/`, `lift/GZEE70/`, pinned Nimbus Lifter
+  `70c9e2c`), lifted and compiled at `-O2` on Linux x86-64 and played through the launcher with Eye of
+  Providence 0.1.7 in a fresh isolated work folder (no supplied 2.4 cores):
   - **Budokai 2 (`GZ3E70`):** 7,060 functions, 216 compilation units, 284 Direct GX sites (1 `gxbegin-lift`),
     10 yield points (`GZ3E70.so` SHA-256 `b4a3afd4…0bcb8`). Launcher detected `lifted: one core (main.dol)`.
     Booted past logos and intro movie (45.7 FPS during software movie decode on un-PGO'd `-O2` lifted C),
@@ -209,6 +209,17 @@
     confirmed each fighter's shadow at his feet and live combat input at 58.5–60.1 FPS (`1280x960`, 132–162%
     max headroom, 21,597 fields, 591,819 typed draws, 0 FIFO bytes, 0 loud stops, clean quit from Eye of
     Providence menu).
+  - **Sagas (`GZEE70`):** 10,024 functions (all lifted C, no matched C), 317 compilation units, 233 Direct GX
+    sites (1 `gxbegin-lift`), 12 yield points, 24 `known_stops` (`80168944:00000000` stripped callee word and 23
+    `00000001` illegal-instruction assert traps; `GZEE70.so` SHA-256 `7de91cec…567c`). First boot on a portable
+    (no-fastmem) core stopped writing to Dolphin OS's virtual-memory window (`0x7E000000`, `VMInit`), which the
+    host previously mapped only inside fastmem. `host/gc_host.cpp` now provides the 32 MiB VMEM window
+    (`0x7E000000–0x7FFFFFFF`) to both portable and fastmem cores (binding `sagas_vmem` and servicing
+    `ext_read`/`ext_write`/`external_pointer`; Linux x86-64 and Windows x64 builds checked). Sagas then booted
+    from the launcher (`lifted: one core (main.dol)`) past logos and intro movies through Main Menu → Play Sagas
+    → Normal → One Player → Saiyan Saga: The Arrival, where Goku ran across the field under keyboard control at
+    the game's 30.0 FPS (`1280x960`, 286–315% max headroom, 16,119 fields, 142,682 typed draws, 0 FIFO bytes,
+    0 loud stops, clean quit from Eye of Providence menu).
 
 - Cross-platform LAN proof with Windows 11 (Windows 11 x64, RTX 5070, Eye of Providence 0.1.7 ↔ Retroid Pocket 5
   Android arm64, Eye of Providence 0.1.8, over Wi-Fi LAN, through both launchers, with UDP 52370–52371 allowed on
@@ -238,4 +249,4 @@
 ## Not done yet
 
 Cross-platform LAN proof for Windows ↔ Linux (and Budokai on Windows LAN); Windows and Android downloadable packages;
-Sagas (`GZEE70`) public Nimbus Lifter build/proof, plus Windows and Android public lifts.
+Windows and Android public Nimbus Lifter builds.
