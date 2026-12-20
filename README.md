@@ -51,6 +51,16 @@ register, instruction, or DSP command is a loud stop that names itself.
 | ![Dragon Ball Z: Budokai 2 live gameplay on Island at 60 FPS](docs/screenshots/gameplay-budokai2.jpg) | ![Dragon Ball Z: Budokai live Goku vs Raditz fight with shadows at 60 FPS](docs/screenshots/gameplay-budokai.jpg) | ![Dragon Ball Z: Sagas live Saiyan Saga field at 30 FPS](docs/screenshots/gameplay-sagas.jpg) |
 | *Island 1P vs COM · 1280×960 · 60 FPS* | *Story Episode 1 (Goku vs Raditz) · 1280×960 · 60 FPS* | *Saiyan Saga: The Arrival · 1280×960 · 30 FPS* |
 
+### GameCube touch controls on Android
+
+![Goku and Gohan fighting on Island in Budokai 2 with both sticks, the D-pad, shoulder buttons, and the A, B, X, Y and Z controls visible](docs/screenshots/android-gamecube-touch.webp)
+
+*Budokai 2 on a Retroid Pocket 5 · 3× internal resolution · 2× HD textures · Eye of Providence 0.1.10*
+
+Tap the eye to open **Controls**. On a handheld with a built-in gamepad, turn off
+**Hide them when a controller is connected** to show the touch buttons. Hold the eye to move
+or resize a control, then choose **Done**. Each game remembers its own layout and button assignments.
+
 ### Launchers & In-Game Overlay
 
 | Linux GTK3 Launcher | Windows 11 Launcher (`sbk-windows-x86_64.zip`) | Android Launcher (Retroid Pocket 5 · `sbk.apk`) |
@@ -172,21 +182,30 @@ with Vulkan is required.
 
 ## Android
 
-The Android app ([`sbk.apk` on Releases](https://github.com/thebabyhippo303/SAGAS-BK-BK2-RECOMP-Rebuilt-on-the-new-Dev-Stack-to-feed-the-other-ports-made-with-it-/releases/tag/v0.1.0), arm64, Android 11 or later, a GPU with Vulkan) is built on Linux with `android/build.sh`
-(requires Android NDK r29, build-tools 35, and JDK 17+). The APK holds the host (`libmain.so`), Eye of Providence
-`0.1.8` for Android (downloaded from its release and checked against the pinned SHA-256), and a native launcher matching
-the desktop window. To lift and cross-compile a game's Android arm64 core from your USA disc using the public Nimbus
-Lifter (`70c9e2c`) and NDK r29, run:
+### Playing with the bundled app
+
+Choose a game and tap **Choose disc…** to link your own supported USA ISO, GCM or NKit ISO.
+The all-in-one APK includes the three optimized cores and Eye of Providence 0.1.10.
+The disc stays in place. Pick **PLAY**, **LOCAL 2 PLAYERS**, **HOST ON LAN** or **JOIN ON LAN**.
+
+**HD textures…** accepts an Android texture ZIP or an extracted pack folder. The app imports
+textures into private storage and keeps a separate selection for each game. In **Video → Textures**,
+check the active tier or switch to the original artwork. To free the space, select **HD textures…**
+and remove the imported pack. Your original files and saves stay in place.
+
+### Building from source
+
+The default source build and the earlier [0.1.0 APK](https://github.com/thebabyhippo303/SAGAS-BK-BK2-RECOMP-Rebuilt-on-the-new-Dev-Stack-to-feed-the-other-ports-made-with-it-/releases/tag/v0.1.0)
+use a separate core picker. Use Android NDK r29, build-tools 35, Android API 35 and JDK 17 or later.
+Set `ANDROID_NDK`, `ANDROID_BUILD_TOOLS`, `ANDROID_JAR` and `JAVA_HOME`, then run
 
 ```bash
-ANDROID_NDK=/path/to/android-ndk-r29 android/make_core.sh /path/to/game.iso
+android/build.sh
+android/make_core.sh /path/to/game.iso
 ```
 
-It writes the stripped arm64 core to `../work/<game id>/android-core/<game id>.so` (copy it onto the device).
-In the launcher choose the game, tap **Choose disc…** (the disc stays where it is; Android grants read access) and
-**Choose core…** (copies the arm64 core into app storage), then tap **PLAY**, **LOCAL 2 PLAYERS**, **HOST ON LAN**, or
-**JOIN ON LAN**. In a game, the Eye of Providence button at the top left opens its menu; **QUIT** returns to the
-launcher. `android/build.sh` creates a signing key on its first build — keep it so updates sign with the same key.
+Install `../work/android/sbk.apk`, copy `../work/<game id>/android-core/<game id>.so` to your device
+and use **Choose core…** for that game. Keep the signing identity from your first build for updates.
 
 ---
 

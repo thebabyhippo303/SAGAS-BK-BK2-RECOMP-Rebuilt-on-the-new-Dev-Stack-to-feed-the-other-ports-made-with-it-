@@ -24,9 +24,9 @@ B="$OUT/build"
 KEYSTORE="${SBK_KEYSTORE:-$OUT/sbk-release.keystore}"
 mkdir -p "$OUT" "$B"
 
-EOP_VERSION=0.1.9
+EOP_VERSION=0.1.10
 EOP_ZIP=eye-of-providence-$EOP_VERSION-android-arm64.zip
-EOP_ZIP_SHA256=31489293e6074b737409f19d1016dbe274bbebb9fa95122b07f69c02fada48ff
+EOP_ZIP_SHA256=a423a6d61f806da8edb8d02134f24601bd178bff976820bc483a0bfc54f063ac
 echo "== Eye of Providence $EOP_VERSION for Android"
 if [ ! -f "$WORK/$EOP_ZIP" ]; then
   curl -fL --retry 3 -o "$WORK/$EOP_ZIP.part" \
