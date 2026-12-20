@@ -53,6 +53,11 @@ public class GameActivity extends SDLActivity {
         a.add("--disc"); a.add(disc != null ? "/proc/self/fd/" + disc.getFd() : "(the disc could not be opened)");
         a.add("--eop"); a.add(new File(getApplicationInfo().nativeLibraryDir, "libsagas_live_graphics.so").getPath());
         a.add("--eop-dir"); a.add(new File(work, "eop").getPath());
+        a.add("--target-fps"); a.add("GZEE70".equals(game) ? "30" : "60");
+        String pack = getIntent().getStringExtra("texturePack");
+        if (pack != null && new File(pack).isDirectory()) {
+            a.add("--texture-pack"); a.add(pack);
+        }
         a.add("--save-dir"); a.add(Paths.saves(this, game).getPath());
         for (String spec : getResources().getStringArray(R.array.idle_specs)) {
             if (spec.startsWith(game + "=")) {

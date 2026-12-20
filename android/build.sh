@@ -13,6 +13,8 @@
 # ANDROID_JAR (android.jar of API 35), JAVA_HOME (JDK 17 or later),
 # SBK_KEYSTORE / SBK_KEY_PASS (the signing key: created on the first build when missing; keep it to update the app).
 set -euo pipefail
+# Info-ZIP reads environment defaults as command arguments, including archive paths.
+unset ZIP ZIPOPT UNZIP UNZIPOPT
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="${SBK_WORK:-$(dirname "$ROOT")/work}"
 OUT="$WORK/android"
@@ -49,11 +51,13 @@ cp "$B/native/libmain.so" "$LIBS/"
 cp "$EOP"/lib/arm64-v8a/{libSDL3,libc++_shared,libsagas_live_graphics}.so "$LIBS/"     # the renderer, SDL3 and the NDK's C++ runtime the host also uses
 "$ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded "$LIBS/libmain.so"
 
-echo "== disc checks"
+echo "== disc and texture import checks"
 mkdir -p "$B/tests"
 "$JAVA_HOME/bin/javac" --release 11 -encoding UTF-8 -d "$B/tests" \
-  "$ROOT/android/app/java/org/nimbusrecomp/sbk/Disc.java" "$ROOT/android/tests/DiscTest.java"
+  "$ROOT/android/app/java/org/nimbusrecomp/sbk/Disc.java" "$ROOT/android/tests/DiscTest.java" \
+  "$ROOT/android/app/java/org/nimbusrecomp/sbk/TexturePack.java" "$ROOT/android/tests/TexturePackTest.java"
 "$JAVA_HOME/bin/java" -cp "$B/tests" org.nimbusrecomp.sbk.DiscTest
+"$JAVA_HOME/bin/java" -cp "$B/tests" org.nimbusrecomp.sbk.TexturePackTest "$ROOT/android/app/icon.png"
 
 echo "== resources and Java"
 RES="$B/res"

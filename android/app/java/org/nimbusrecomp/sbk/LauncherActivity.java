@@ -34,12 +34,12 @@ public class LauncherActivity extends Activity {
     static final String[] NAMES = {"Sagas", "Budokai", "Budokai 2"};
     static final int BG = 0xFF10131C, CARD = 0xFF1A1F2C, TEXT = 0xFFE8ECF4, SUB = 0xFF9AA4B8, ACCENT = 0xFFF5A623,
             GOOD = 0xFF57D38C, BAD = 0xFFFF7A6B;
-    static final int PICK_DISC = 1, PICK_CORE = 2;
+    static final int PICK_DISC = 1, PICK_CORE = 2, PICK_PACK = 3, PICK_TREE = 4;
 
     SharedPreferences prefs;
     Button[] gameButtons = new Button[3];
-    TextView discRow, coreRow, rendererRow, note;
-    Button play, local2, lanHost, lanJoin, chooseDisc, chooseCore;
+    TextView discRow, coreRow, rendererRow, packRow, note;
+    Button play, local2, lanHost, lanJoin, chooseDisc, chooseCore, packButton;
     EditText hostAddress;
     boolean busy;
     boolean started;   // a game was started from here: the note says how it ended
@@ -90,13 +90,15 @@ public class LauncherActivity extends Activity {
         LinearLayout setup = card();
         setup.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout details = column(0);
-        details.addView(text(Paths.bundled(this) ? "YOUR DISC" : "SETUP", 13, SUB, true));
+        details.addView(text(Paths.bundled(this) ? "GAME FILES" : "SETUP", 13, SUB, true));
         discRow = text("", 16, TEXT, false);
         coreRow = text("", 16, TEXT, false);
         rendererRow = text("", 16, TEXT, false);
         details.addView(discRow);
         details.addView(coreRow);
         details.addView(rendererRow);
+        packRow = text("", 15, SUB, false);
+        details.addView(packRow);
         setup.addView(details, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         LinearLayout picks = column(0);
         chooseDisc = button("Choose disc…", v -> pick(PICK_DISC));
@@ -105,6 +107,8 @@ public class LauncherActivity extends Activity {
             chooseCore = button("Choose core…", v -> pick(PICK_CORE));
             picks.addView(chooseCore);
         }
+        packButton = button("HD textures…", v -> choosePack());
+        picks.addView(packButton);
         setup.addView(picks);
         note = text("The menu button or F1 opens Eye of Providence.", 14, SUB, false);
         root.addView(note);
@@ -142,6 +146,11 @@ public class LauncherActivity extends Activity {
             style(gameButtons[i], i == g);
         }
         chooseDisc.setEnabled(!busy);
+        packButton.setEnabled(!busy);
+        boolean packed = linkedPack(game()) != null;
+        packRow.setText(packed ? "✓ HD textures  ·  " + prefs.getInt("textureCount." + game(), 0) + " imported"
+                : "Optional  ·  Android texture ZIP or folder");
+        packRow.setTextColor(packed ? GOOD : SUB);
         if (chooseCore != null) chooseCore.setEnabled(!busy);
         String disc = prefs.getString("disc." + game(), null);
         String discId = disc != null ? prefs.getString("discid." + game(), "") : "";
@@ -178,9 +187,91 @@ public class LauncherActivity extends Activity {
         if (busy || !"content".equals(uri.getScheme())) return;
         if (request == PICK_DISC) {
             checkDisc(uri, true, null);
+        } else if (request == PICK_PACK || request == PICK_TREE) {
+            importPack(uri, request == PICK_TREE);
         } else if (request == PICK_CORE && !Paths.bundled(this)) {
             copyCore(uri);
         }
+    }
+
+    private File packParent(String id) {
+        return Paths.dir(new File(Paths.work(this), "textures/" + id));
+    }
+
+    private File linkedPack(String id) {
+        String name = prefs.getString("pack." + id, "");
+        if (!name.matches("pack-[0-9]+")) return null;
+        File folder = new File(packParent(id), name);
+        return folder.isDirectory() ? folder : null;
+    }
+
+    private void choosePack() {
+        if (busy) return;
+        String id = game();
+        String[] choices = linkedPack(id) == null
+                ? new String[]{"Choose a ZIP…", "Choose a folder…"}
+                : new String[]{"Replace with a ZIP…", "Replace with a folder…", "Remove pack from this game"};
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("HD textures  ·  " + NAMES[gameIndex()])
+                .setItems(choices, (dialog, which) -> {
+                    if (which == 0) pick(PICK_PACK);
+                    else if (which == 1) startActivityForResult(
+                            new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), PICK_TREE);
+                    else removePack(id);
+                })
+                .setNegativeButton(android.R.string.cancel, null).show();
+    }
+
+    private void removePack(String id) {
+        File previous = linkedPack(id);
+        if (previous == null) return;
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Remove the imported textures?")
+                .setMessage("Your original files and saved games will stay where they are.")
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton("Remove", (dialog, which) -> {
+                    begin("Removing HD textures…");
+                    new Thread(() -> {
+                        boolean removed = prefs.edit().remove("pack." + id).remove("textureCount." + id).commit();
+                        if (removed) TexturePack.discard(previous);
+                        runOnUiThread(() -> { if (!isDestroyed()) finishCheck(removed
+                                ? "Using the original textures." : "Could not update the texture link."); });
+                    }, "remove-pack").start();
+                }).show();
+    }
+
+    private void importPack(Uri uri, boolean tree) {
+        final String id = game(), title = NAMES[gameIndex()];
+        final File previous = linkedPack(id);
+        begin("Checking HD textures for " + title + "…");
+        new Thread(() -> {
+            String message;
+            try (TexturePack pack = new TexturePack(packParent(id), id, PackDocuments::gameId, count -> {
+                if (isDestroyed() || isFinishing()) throw new java.util.concurrent.CancellationException();
+                runOnUiThread(() -> {
+                    if (!isDestroyed()) note.setText("Importing HD textures for " + title + "  ·  " + count);
+                });
+            })) {
+                if (tree) PackDocuments.readTree(getContentResolver(), uri, pack);
+                else PackDocuments.readZip(getContentResolver(), uri, pack, getCacheDir());
+                File root = pack.checkedDirectory();
+                if (isDestroyed() || isFinishing()) return;
+                // Publish only the fully checked import. The old link stays usable during extraction.
+                if (!prefs.edit().putString("pack." + id, root.getName())
+                        .putInt("textureCount." + id, pack.count()).commit()) throw new java.io.IOException();
+                pack.keep();
+                TexturePack.discard(previous);
+                message = "Imported " + pack.count() + " textures for " + title + ".";
+            } catch (TexturePack.Invalid e) {
+                message = e.getMessage();
+            } catch (java.util.zip.ZipException e) {
+                message = "Choose a complete Android texture ZIP or an extracted folder.";
+            } catch (Exception e) {
+                message = "Cannot read the pack. Check the selection and available storage.";
+            }
+            final String status = message;
+            runOnUiThread(() -> { if (!isDestroyed()) finishCheck(status); });
+        }, "import-textures").start();
     }
 
     void begin(String message) {
@@ -279,6 +370,8 @@ public class LauncherActivity extends Activity {
         i.putExtra("title", "Dragon Ball Z: " + NAMES[gameIndex()]);
         i.putExtra("disc", disc);
         i.putExtra("local2", local2Players);
+        File linked = linkedPack(g);
+        if (linked != null) i.putExtra("texturePack", linked.getPath());
         if (lan != null) i.putExtra("lan", lan);
         if ("join".equals(lan)) {
             String ip = hostAddress.getText().toString().trim();
