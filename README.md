@@ -75,6 +75,38 @@ register, instruction, or DSP command is a loud stop that names itself.
 
 *\*Un-PGO'd portable `-O2` arm64 cores run ~51 FPS in Budokai 2 and ~39–47 FPS in Budokai on Snapdragon 865; prebuilt Nimbus 2.4 PGO+BOLT+fastmem arm64 cores run full 60 FPS on the same host.* https://github.com/thebabyhippo303/nimbus-recompilation-project 
 
+### Uncapped gameplay on Android
+
+On a **Retroid Pocket 5** (Snapdragon 865, Android 13) at **3× internal resolution (1920×1440)**,
+the bundled Nimbus 2.4 cores reached the following frame rates in play. Each row uses five
+readings from the Eye of Providence FPS overlay. Select a scene to see the original screen capture.
+
+| Game | Scene | Normal speed | Median uncapped | Observed range |
+| :--- | :--- | ---: | ---: | ---: |
+| Sagas | [The Arrival, moving through the opening field](docs/screenshots/rp5-sagas-3x.webp) | 30 FPS | **79.6 FPS** | 76.9–82.9 FPS |
+| Budokai | [Duel, Goku vs. Piccolo](docs/screenshots/rp5-budokai-3x.webp) | 60 FPS | **94.3 FPS** | 92.6–99.0 FPS |
+| Budokai 2 | [Dueling, Goku vs. Goku on Island](docs/screenshots/rp5-budokai-2-3x.webp) | 60 FPS | **112.9 FPS** | 107.5–120.5 FPS |
+
+To repeat the test offline, open **Performance → Game speed** and set it to **0%**.
+This removes the frame limiter and speeds up the entire game. Return to **100%** for normal timing.
+The overlay counts frames rendered by the game. The display refresh rate is a separate limit.
+
+<details>
+<summary>Build, test conditions and all 15 readings</summary>
+
+SBK Android 0.2.0 candidate (`6ab56632`), Kami-No-Shinden `fe2cadc`, Eye of Providence 0.1.9.
+The handheld was plugged in. CPU clusters reported 1.42–1.80, 2.15–2.42 and 2.84 GHz.
+Screen recording was off. The samples exclude menus, movies, transitions and background media scans.
+They are spot readings from these scenes. Results elsewhere in a game can vary.
+
+| Game | FPS readings in capture order |
+| :--- | :--- |
+| Sagas | 79.6, 76.9, 78.5, 80.9, 82.9 |
+| Budokai | 94.3, 92.6, 93.5, 99.0, 99.0 |
+| Budokai 2 | 112.9, 120.5, 112.4, 107.5, 117.5 |
+
+</details>
+
 ---
 
 ## How it starts
