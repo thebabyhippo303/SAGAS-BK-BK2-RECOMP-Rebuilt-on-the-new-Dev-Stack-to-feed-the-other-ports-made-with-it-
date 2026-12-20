@@ -161,7 +161,7 @@
   keyboard's stick at 30 FPS. Budokai 2 on its relink: New Game, the card created, Dueling, 1P vs COM, Goku vs Goku on
   the island at 60 FPS, "1P PAUSE". The host now refuses a Windows core that exports outside its own image, naming the
   export, and prints one line before any crash it cannot resume; the launchers show that line (or a loud stop's reason)
-  instead of the log's last lines. Not yet on Windows: a controller, LOCAL 2 PLAYERS, LAN.
+  instead of the log's last lines. Not yet on Windows: a controller, LOCAL 2 PLAYERS.
 
 - Cross-platform LAN play (`host/gc_host.cpp`, `host/gc_lan.cpp`): LAN identity now compares platform-independent
   fields — `game_id`, disc header + FST fingerprint, logical core ABI/layout (`module_version`, `state_version`,
@@ -210,7 +210,32 @@
     max headroom, 21,597 fields, 591,819 typed draws, 0 FIFO bytes, 0 loud stops, clean quit from Eye of
     Providence menu).
 
+- Cross-platform LAN proof with Windows 11 (Windows 11 x64, RTX 5070, Eye of Providence 0.1.7 ↔ Retroid Pocket 5
+  Android arm64, Eye of Providence 0.1.8, over Wi-Fi LAN, through both launchers, with UDP 52370–52371 allowed on
+  the local subnet in Windows Firewall):
+  - **Sagas (`GZEE70`, Android host → Windows 11 joiner):** RP5 tapped HOST ON LAN, Windows 11 clicked JOIN ON LAN
+    (auto-discovered over Wi-Fi, 2 MiB card transferred Android → Windows). RP5 (Player 1) drove Main Menu →
+    Play Sagas → Normal → Two Players → The Arrival; at "Player 2 Press START to Enter", Windows 11 pressed Start
+    (`Return`) and Piccolo lit up green on both screens. In The Arrival (30.0 FPS at 100% speed, ~17–29 ms ping,
+    delay 3 direct), Windows 11 Player 2 ran Piccolo left past Goku while Goku stood on both screens, then RP5
+    Player 1 ran Goku up the hill while Piccolo stood on both screens, staying bit-identical through 41,522 fields
+    (692.73 guest seconds, 690+ consecutive 24 MiB RAM hash checks, 0 desyncs). Closing the Windows 11 window ended
+    the RP5 session cleanly with "The other player left."
+  - **Budokai 2 (`GZ3E70`, reverse direction: Windows 11 host → Android joiner):** Windows 11 clicked HOST ON LAN,
+    RP5 tapped JOIN ON LAN (auto-discovered via Windows `SIO_GET_INTERFACE_LIST` directed subnet broadcast, 2 MiB
+    empty card transferred Windows → RP5 temporary session card, leaving RP5's own save untouched). Windows 11
+    (Player 1) created save data in New Game ("Save data successfully created." on both without desync), navigated
+    Main Menu → Dueling → 1P vs 2P → Select Characters where RP5's D-pad RIGHT moved only the 2P cursor (Goku →
+    Gohan) on both screens; both confirmed into a live Island fight (55–60 FPS at `1280x960` / `640x480`, ~17–25 ms
+    ping, delay 3 direct), RP5 2P Gohan landed a 2-hit `-155` combo on Goku and Windows 11 1P Goku countered with a
+    2-hit combo on Gohan, staying bit-identical through 76,563 fields (1,277.33 guest seconds, 1,260+ consecutive
+    24 MiB RAM hash checks, 4,183,241 typed draws, 0 FIFO bytes, 0 desyncs). Quitting on RP5 ended the Windows 11
+    session cleanly with "The other player left." shown in the Windows launcher.
+  - Windows launcher fix (`launcher/launcher_tk.py`): `STOP LAN GAME` on Windows now terminates the whole child
+    process tree (`taskkill /F /T /PID`) so stopping a hosted LAN wait does not leave `sbk-gc.exe --lan-host`
+    running under `run.py`.
+
 ## Not done yet
 
-Cross-platform LAN proof with Windows (Windows ↔ Linux / Android); Windows and Android downloadable packages;
+Cross-platform LAN proof for Windows ↔ Linux (and Budokai on Windows LAN); Windows and Android downloadable packages;
 Sagas (`GZEE70`) public Nimbus Lifter build/proof, plus Windows and Android public lifts.

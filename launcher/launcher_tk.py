@@ -196,7 +196,12 @@ def main(L):
     def on_lan_host():
         if state["proc"] is not None and state["lan"] is not None:
             state["stopped"] = True
-            state["proc"].terminate()
+            if os.name == "nt":
+                subprocess.run(["taskkill", "/F", "/T", "/PID", str(state["proc"].pid)],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                               creationflags=subprocess.CREATE_NO_WINDOW, check=False)
+            else:
+                state["proc"].terminate()
             return
         on_play(lan="host")
 
