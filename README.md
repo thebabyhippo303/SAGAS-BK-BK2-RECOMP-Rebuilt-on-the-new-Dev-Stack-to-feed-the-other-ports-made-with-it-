@@ -1,5 +1,8 @@
 # Dragon Ball Z: Sagas, Budokai and Budokai 2 · GameCube on the new dev stack
 
+
+This port is actively in progress being converted from TNRP to our public tooling, please be patient.
+
 A native port of three GameCube games, **Dragon Ball Z: Sagas** (`GZEE70`),
 **Dragon Ball Z: Budokai** (`GD7E70`) and **Dragon Ball Z: Budokai 2**
 (`GZ3E70`), rebuilt on the public stack the other ports use: one GPL-3.0 host,
