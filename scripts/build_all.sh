@@ -1,32 +1,27 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-only
-# Build the host (and, if given a disc, the lifted core), then smoke-run.
+# Build the shared Kami-No-Shinden host (and, if given a disc, the lifted core).
 #
 #   scripts/build_all.sh [/path/to/game.iso] [path/to/libsagas_live_graphics.so]
-#
-# Eye of Providence is required and has no fallback: the EoP library path
-# defaults to $EOP_LIB, else a local Eye of Providence checkout build.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
 
 DISC="${1:-${SBK_DISC:-}}"
 EOP_LIB="${2:-${EOP_LIB:-$HOME/eye-of-providence-public/build/renderer/base/native/sagas/libsagas_live_graphics.so}}"
-REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-WORK="${SBK_WORK:-$(dirname "$REPO_ROOT")/work}"
+WORK="${SBK_WORK:-$(dirname "$ROOT")/work}"
 
-cmake -S . -B build -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE:-Release}" >/dev/null
-cmake --build build --parallel "${JOBS:-4}"
+"$ROOT/scripts/build_host.sh"
 
 if [ -n "$DISC" ]; then
-  if [ ! -f "$WORK/ppc/native/"*.so ] 2>/dev/null; then
-    if [ ! -e "$WORK/ppc" ]; then
-      scripts/make_core.sh "$DISC"
-    fi
+  GAME="$(python3 -I "$ROOT/scripts/sbkdisc.py" info "$DISC" | cut -d" " -f1)"
+  if [ ! -f "$WORK/$GAME/ppc/native/"*.so ] 2>/dev/null; then
+    "$ROOT/scripts/make_core.sh" "$DISC"
   fi
-  CORE="$(ls "$WORK"/ppc/native/*.so | head -1)"
+  CORE="$(ls "$WORK/$GAME"/ppc/native/*.so | head -1)"
   echo "build_all: core=$CORE"
   echo "build_all: eop=$EOP_LIB"
   echo "build_all: run it with:"
-  echo "  ./build/sbk-gc --core $CORE --disc $DISC --eop $EOP_LIB"
+  echo "  ./build/kami-gc --core $CORE --disc $DISC --eop $EOP_LIB"
 fi
-echo "build_all: host built at build/sbk-gc"
+echo "build_all: host built at build/kami-gc"

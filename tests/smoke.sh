@@ -6,9 +6,6 @@
 # missing lifted function) fails here with the stop line.
 #
 #   tests/smoke.sh CORE.so DISC.iso EOP.so [FRAMES]
-#
-# REL modules lifted into the core, if any (none on this disc), are passed the
-# way scripts/run.sh passes them (from ../work/rel-images.txt, SBK_WORK overrides).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -25,13 +22,15 @@ if [ -z "${DISPLAY:-}" ]; then
   exit 1
 fi
 
+HOST="${SBK_HOST:-./build/kami-gc}"
+[ -x "$HOST" ] || [ ! -x ./bin/kami-gc ] || HOST=./bin/kami-gc
 WORK="${SBK_WORK:-$(dirname "$PWD")/work}"
 REL_IMAGES=()
 [ -f "$WORK/rel-images.txt" ] && while read -r spec; do REL_IMAGES+=(--rel-image "$spec"); done < "$WORK/rel-images.txt"
 
 LOG="$(mktemp)"
 trap 'rm -f "$LOG"' EXIT
-timeout 180 ./build/sbk-gc \
+timeout 180 "$HOST" \
   --core "$CORE" "${REL_IMAGES[@]}" --disc "$DISC" --eop "$EOP_LIB" \
   --eop-dir "$PWD/smoke-out/eop" \
   --save-dir "$PWD/smoke-out/saves" \
@@ -40,8 +39,7 @@ timeout 180 ./build/sbk-gc \
   >"$LOG" 2>&1 || { cat "$LOG"; echo "smoke: host exited non-zero" >&2; exit 1; }
 cat "$LOG"
 grep -q "stopped after $FRAMES fields" "$LOG" || { echo "smoke: frame limit not reached" >&2; exit 1; }
-# (the host's own lines only: the renderer logs harmless "... unsupported" notes, e.g. GPU timestamps)
-if grep -q "^sbk-gc: .*\(no lifted function\|unmapped address\|untranslated instruction\)\|^\[di\] unsupported command\|unsupported vector stub" "$LOG"; then
+if grep -q "^kami-gc: .*\(no lifted function\|unmapped address\|untranslated instruction\)\|^\[di\] unsupported command\|unsupported vector stub" "$LOG"; then
   echo "smoke: a loud stop fired (see log above)" >&2
   exit 1
 fi

@@ -2,13 +2,14 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Play from the command line on any system (scripts/run.sh does the same with bash on Linux).
 
-  run.py [DISC.iso | DISC.nkit.iso | ARCHIVE.7z/.zip] [host options...]
+  run.py [DISC.iso | DISC.nkit.iso | DISC.rvz | ARCHIVE.7z/.zip] [host options...]
 
-The disc is checked (GZEE70, GD7E70 or GZ3E70, main.dol digest); an archive is unpacked once into ../work/disc.
-Without a disc argument the staged disc in ../work/disc is used. The game is the disc's: each game keeps its own
-core and saves under ../work/<game id>. The core is the first of ../work/<id>/core/*.so|*.dll (a core you supply) and
-../work/<id>/ppc/native/*.so|*.dll (a Nimbus Lifter lift). The memory card goes to ../work/saves/<id>, the renderer's
-settings and caches to ../work/eop.
+The disc is checked (GZEE70, GD7E70 or GZ3E70, main.dol digest); an archive or RVZ/WIA is
+unpacked once into ../work/disc. Without a disc argument the staged disc in ../work/disc is
+used. Each game keeps its own saves under ../work/saves/<game id> and renderer caches under
+../work/eop. Core resolution prefers SBK_CORE, then ../work/<id>/core, then ../work/<id>/ppc/native
+(a local Nimbus Lifter lift), then a bundled prebuilt core in cores/<id>/ inside an all-in-one
+package.
 
 Environment: SBK_WORK, SBK_CORE (main core), EOP_LIB (renderer library), SBK_HOST (the host program), SBK_IDLE.
 """
@@ -32,8 +33,8 @@ def work_dir():
 
 
 def host_program():
-    """The host: SBK_HOST, else this checkout's build, else bin/ beside it (a Windows package)."""
-    name = "sbk-gc.exe" if WINDOWS else "sbk-gc"
+    """The host: SBK_HOST, else this checkout's build, else bin/ beside it (an all-in-one package)."""
+    name = "kami-gc.exe" if WINDOWS else "kami-gc"
     for c in (os.environ.get("SBK_HOST", ""), ROOT / "build" / name, ROOT / "bin" / name):
         if c and Path(c).is_file():
             return Path(c)
@@ -50,7 +51,44 @@ def renderer_library(work):
              *ROOT.glob(f"eye-of-providence-*-{PLATFORM}/{sub}/{name}")]
     releases = sorted(found, key=lambda p: [int(n) for n in re.findall(r"\d+", p.parents[1].name)], reverse=True)
     local = [work / "eye-of-providence/build/renderer/base/native/sagas" / name]
+    if not WINDOWS:
+        local.append(Path.home() / "eye-of-providence-public/build/renderer/base/native/sagas" / name)
     return next((p for p in [*releases, *local] if p.is_file()), None)
+
+
+def _cpu_supports_v3():
+    if WINDOWS:
+        return True
+    try:
+        txt = Path("/proc/cpuinfo").read_text(errors="replace")
+        for line in txt.splitlines():
+            if line.startswith("flags"):
+                flags = set(line.split(":", 1)[1].split())
+                return {"avx2", "bmi2", "fma"}.issubset(flags)
+    except OSError:
+        pass
+    return False
+
+
+def bundled_core(gid):
+    """A prebuilt native core shipped inside an all-in-one package (cores/<gid>/)."""
+    d = ROOT / "cores" / gid
+    if not d.is_dir():
+        return None
+    if not WINDOWS:
+        v3 = d / f"{gid}.so"
+        base = d / f"{gid}-base.so"
+        if _cpu_supports_v3() and v3.is_file():
+            return v3
+        if base.is_file():
+            return base
+        if v3.is_file():
+            return v3
+    exact = d / f"{gid}{LIB}"
+    if exact.is_file():
+        return exact
+    cores = sorted(d.glob("*" + LIB))
+    return cores[0] if cores else None
 
 
 def game_core(work, gid):
@@ -60,7 +98,7 @@ def game_core(work, gid):
         cores = sorted(d.glob("*" + LIB))
         if cores:
             return cores[0]
-    return None
+    return bundled_core(gid)
 
 
 def command(disc_arg=None, extra=()):
@@ -70,7 +108,7 @@ def command(disc_arg=None, extra=()):
     if not disc:
         staged = sorted([*work.glob("disc/*.iso"), *work.glob("disc/*.gcm")])
         if not staged:
-            return None, "give your disc (ISO, NKit ISO, or the 7z/zip it came in)"
+            return None, "give your disc (ISO, NKit ISO, RVZ/WIA, or the 7z/zip it came in)"
         disc = str(staged[0])
     try:
         disc = str(sbkdisc.import_disc(disc))
@@ -79,7 +117,7 @@ def command(disc_arg=None, extra=()):
     gid = sbkdisc.game_id(disc)
     host = host_program()
     if not host:
-        return None, "the host is not built (scripts/setup.sh, or bin/ of the Windows package)"
+        return None, "the host is not built (scripts/setup.sh, or bin/ of an all-in-one package)"
     core = game_core(work, gid)
     if not core:
         how = "scripts\\make_core.ps1" if WINDOWS else "scripts/make_core.sh"
@@ -98,8 +136,13 @@ def command(disc_arg=None, extra=()):
     if rel.is_file():
         for spec in rel.read_text().split():
             argv += ["--rel-image", spec]
-    if os.environ.get("SBK_IDLE"):
-        argv += ["--idle", os.environ["SBK_IDLE"]]
+    idle = os.environ.get("SBK_IDLE", "").strip()
+    if not idle:
+        idle_file = ROOT / "lift" / gid / "idle.txt"
+        if idle_file.is_file():
+            idle = idle_file.read_text().strip()
+    if idle and idle != "0":
+        argv += ["--idle", idle]
     argv += ["--disc", disc, "--eop", str(eop), "--eop-dir", str(work / "eop"), "--save-dir", str(saves), *extra]
     return argv, None
 

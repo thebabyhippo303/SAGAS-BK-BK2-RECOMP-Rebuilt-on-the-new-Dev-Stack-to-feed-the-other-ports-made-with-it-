@@ -2,18 +2,15 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Play from the command line.
 #
-#   scripts/run.sh [DISC.iso | DISC.nkit.iso | ARCHIVE.7z/.zip] [host options...]
+#   scripts/run.sh [DISC.iso | DISC.nkit.iso | DISC.rvz | ARCHIVE.7z/.zip] [host options...]
 #
-# The disc is checked (GZEE70, GD7E70 or GZ3E70, main.dol digest); an archive is unpacked once
-# into ../work/disc. Without a disc argument the staged disc in ../work/disc
-# is used. The game is the disc's: each game keeps its own core and saves under
-# ../work/<game id>. The core is the first of ../work/<id>/core/*.so (a core you
-# supply) and ../work/<id>/ppc/native/*.so (a Nimbus Lifter lift, made by
-# scripts/make_core.sh when the game has a lift profile in lift/<id>/). The host is
-# built first when missing (scripts/build_host.sh). The memory card goes to
-# ../work/saves/<id>, the renderer's settings and caches to ../work/eop.
+# The disc is checked (GZEE70, GD7E70 or GZ3E70, main.dol digest); an archive or RVZ/WIA is
+# unpacked once into ../work/disc. Without a disc argument the staged disc in ../work/disc
+# is used. The game is the disc's: each game keeps its own saves under ../work/saves/<game id>.
+# Core resolution prefers SBK_CORE, then ../work/<id>/core/*.so, then ../work/<id>/ppc/native/*.so,
+# then a bundled prebuilt core in cores/<id>/ (selecting x86-64-v3 vs -base.so by CPU flags).
 #
-# Environment: SBK_WORK, SBK_CORE (main core .so), EOP_LIB (renderer library).
+# Environment: SBK_WORK, SBK_CORE (main core .so), EOP_LIB (renderer library), SBK_HOST.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="${SBK_WORK:-$(dirname "$ROOT")/work}"
@@ -24,16 +21,27 @@ if [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; then DISC="$1"; shift; fi
 DISC="${DISC:-${SBK_DISC:-}}"
 if [ -z "$DISC" ]; then
   DISC="$(ls "$WORK"/disc/*.iso "$WORK"/disc/*.gcm 2>/dev/null | head -1 || true)"
-  [ -n "$DISC" ] || { echo "run: give your disc (ISO, NKit ISO, or the 7z/zip it came in)" >&2; exit 2; }
+  [ -n "$DISC" ] || { echo "run: give your disc (ISO, NKit ISO, RVZ/WIA, or the 7z/zip it came in)" >&2; exit 2; }
 fi
 DISC="$(python3 -I "$ROOT/scripts/sbkdisc.py" import "$DISC")"
 GAME="$(python3 -I "$ROOT/scripts/sbkdisc.py" info "$DISC" | cut -d" " -f1)"
 GW="$WORK/$GAME"
 
-HOST="$ROOT/build/sbk-gc"
+HOST="${SBK_HOST:-$ROOT/build/kami-gc}"
+[ -x "$HOST" ] || [ ! -x "$ROOT/bin/kami-gc" ] || HOST="$ROOT/bin/kami-gc"
 [ -x "$HOST" ] || "$ROOT/scripts/build_host.sh"
 
 CORE="${SBK_CORE:-$(ls "$GW"/core/*.so "$GW"/ppc/native/*.so 2>/dev/null | head -1 || true)}"
+if [ -z "$CORE" ] && [ -d "$ROOT/cores/$GAME" ]; then
+  CPU_FLAGS="$(grep -m1 '^flags' /proc/cpuinfo 2>/dev/null || true)"
+  if echo "$CPU_FLAGS" | grep -qw avx2 && echo "$CPU_FLAGS" | grep -qw bmi2 && echo "$CPU_FLAGS" | grep -qw fma && [ -f "$ROOT/cores/$GAME/$GAME.so" ]; then
+    CORE="$ROOT/cores/$GAME/$GAME.so"
+  elif [ -f "$ROOT/cores/$GAME/$GAME-base.so" ]; then
+    CORE="$ROOT/cores/$GAME/$GAME-base.so"
+  elif [ -f "$ROOT/cores/$GAME/$GAME.so" ]; then
+    CORE="$ROOT/cores/$GAME/$GAME.so"
+  fi
+fi
 if [ -z "$CORE" ]; then
   "$ROOT/scripts/make_core.sh" "$DISC"
   CORE="$(ls "$GW"/ppc/native/*.so | head -1)"
@@ -47,8 +55,8 @@ if command -v nm >/dev/null; then
 fi
 
 if [ -z "${EOP_LIB:-}" ]; then
-  # the newest downloaded release first (version order: 0.1.10 after 0.1.9)
-  for c in $(ls -d "$WORK"/eye-of-providence-*-linux-x86_64 2>/dev/null | sort -rV | sed 's|$|/lib/libsagas_live_graphics.so|') \
+  # the newest downloaded or bundled release first (version order: 0.1.10 after 0.1.9)
+  for c in $(ls -d "$WORK"/eye-of-providence-*-linux-x86_64 "$ROOT"/eye-of-providence-*-linux-x86_64 2>/dev/null | sort -rV | sed 's|$|/lib/libsagas_live_graphics.so|') \
            "$WORK/eye-of-providence/build/renderer/base/native/sagas/libsagas_live_graphics.so" \
            "$HOME/eye-of-providence-public/build/renderer/base/native/sagas/libsagas_live_graphics.so"; do
     [ -f "$c" ] && { EOP_LIB="$c"; break; }
@@ -56,11 +64,14 @@ if [ -z "${EOP_LIB:-}" ]; then
 fi
 [ -n "${EOP_LIB:-}" ] && [ -f "$EOP_LIB" ] || { echo "run: Eye of Providence is required: run scripts/setup.sh or set EOP_LIB" >&2; exit 1; }
 
-# --idle ADDR:SDA: the SDK idle loop in SelectThread (lwz rD,SDA(r13); cmplwi rD,0; beq itself). Not derived for this
-# game yet (docs/STATUS.md); without it the host simply does not skip idle time. Set SBK_IDLE=ADDR:SDA to pass one.
+# --idle ADDR:SDA: the SDK idle loop in SelectThread (lwz rD,SDA(r13); cmplwi rD,0; beq itself).
+# Defaults to lift/<game id>/idle.txt when present; set SBK_IDLE=0 to disable or SBK_IDLE=ADDR:SDA to override.
 IDLE=()
-[ -n "${SBK_IDLE:-}" ] && IDLE=(--idle "$SBK_IDLE")
-# --rel-image: a REL module at the address the game links it, when make_core.sh lifted any (none on this disc)
+IDLE_SPEC="${SBK_IDLE:-}"
+if [ -z "$IDLE_SPEC" ] && [ -f "$ROOT/lift/$GAME/idle.txt" ]; then
+  IDLE_SPEC="$(tr -d ' \t\r\n' < "$ROOT/lift/$GAME/idle.txt")"
+fi
+[ -n "$IDLE_SPEC" ] && [ "$IDLE_SPEC" != "0" ] && IDLE=(--idle "$IDLE_SPEC")
 # The performance overlay is on by default, as the launcher sets it (launcher.py: the rows of
 # eop/user/performance.ini); a start from here writes the same rows when there are none yet.
 if [ ! -f "$WORK/eop/user/performance.ini" ]; then

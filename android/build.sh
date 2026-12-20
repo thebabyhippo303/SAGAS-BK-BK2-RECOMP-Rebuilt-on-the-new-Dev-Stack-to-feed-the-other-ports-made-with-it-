@@ -4,7 +4,10 @@
 # release (the renderer, SDL3, the C++ runtime and SDL's Java side; downloaded and checked against the SHA-256 pinned
 # below) and the launcher in app/.
 #
-#   android/build.sh            -> ../work/android/sbk.apk
+#   android/build.sh            -> ../work/android/sbk.apk (DIY core picker)
+# Set SBK_24_APK to the original arm64 Nimbus 2.4 APK to include all three
+# approved cores. The launcher then needs only the player's disc.
+# An explicit but empty or invalid input must never produce a DIY package.
 #
 # Environment: ANDROID_NDK (r29), ANDROID_BUILD_TOOLS (aapt2, d8, zipalign, apksigner: build-tools 35),
 # ANDROID_JAR (android.jar of API 35), JAVA_HOME (JDK 17 or later),
@@ -19,42 +22,109 @@ B="$OUT/build"
 KEYSTORE="${SBK_KEYSTORE:-$OUT/sbk-release.keystore}"
 mkdir -p "$OUT" "$B"
 
-EOP_VERSION=0.1.8
+EOP_VERSION=0.1.9
 EOP_ZIP=eye-of-providence-$EOP_VERSION-android-arm64.zip
-EOP_ZIP_SHA256=da3d67f27b9503b67682d9a7d112969de780761789dea13ec49429373e5308f4
-EOP="$WORK/eye-of-providence-$EOP_VERSION-android-arm64"
-if [ ! -f "$EOP/lib/arm64-v8a/libsagas_live_graphics.so" ]; then
-  echo "== Eye of Providence $EOP_VERSION for Android"
-  [ -f "$WORK/$EOP_ZIP" ] || curl -fL --retry 3 -o "$WORK/$EOP_ZIP" \
+EOP_ZIP_SHA256=31489293e6074b737409f19d1016dbe274bbebb9fa95122b07f69c02fada48ff
+echo "== Eye of Providence $EOP_VERSION for Android"
+if [ ! -f "$WORK/$EOP_ZIP" ]; then
+  curl -fL --retry 3 -o "$WORK/$EOP_ZIP.part" \
     "https://github.com/thebabyhippo303/eye-of-providence/releases/download/v$EOP_VERSION/$EOP_ZIP"
-  echo "$EOP_ZIP_SHA256  $WORK/$EOP_ZIP" | sha256sum -c --quiet || { echo "android/build.sh: $EOP_ZIP does not match its pinned SHA-256" >&2; exit 1; }
-  rm -rf "$EOP" && unzip -q "$WORK/$EOP_ZIP" -d "$WORK"
+  mv "$WORK/$EOP_ZIP.part" "$WORK/$EOP_ZIP"
 fi
+echo "$EOP_ZIP_SHA256  $WORK/$EOP_ZIP" | sha256sum -c --quiet || { echo "android/build.sh: $EOP_ZIP does not match its pinned SHA-256" >&2; exit 1; }
+EOP="$B/eye-of-providence-$EOP_VERSION-android-arm64"
+rm -rf "$EOP"
+unzip -q "$WORK/$EOP_ZIP" -d "$B"
 
 echo "== host (libmain.so)"
-cmake -S "$ROOT/android" -B "$B/native" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK/build/cmake/android.toolchain.cmake" \
+KAMI="$(python3 -IB "$ROOT/scripts/kami.py" --work "$WORK")"
+cmake -S "$ROOT/android" -DKAMI_HOST_DIR="$KAMI" -B "$B/native" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK/build/cmake/android.toolchain.cmake" \
   -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-30 -DANDROID_STL=c++_shared -DCMAKE_BUILD_TYPE=Release >/dev/null
-ninja -C "$B/native" main
+ninja -j "${JOBS:-2}" -C "$B/native" main
 
 echo "== native libraries"
 LIBS="$B/apk/lib/arm64-v8a"
 rm -rf "$B/apk" && mkdir -p "$LIBS"
 cp "$B/native/libmain.so" "$LIBS/"
-cp "$EOP"/lib/arm64-v8a/*.so "$LIBS/"     # the renderer, SDL3 and the NDK's C++ runtime the host also uses
+cp "$EOP"/lib/arm64-v8a/{libSDL3,libc++_shared,libsagas_live_graphics}.so "$LIBS/"     # the renderer, SDL3 and the NDK's C++ runtime the host also uses
 "$ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded "$LIBS/libmain.so"
+
+echo "== disc checks"
+mkdir -p "$B/tests"
+"$JAVA_HOME/bin/javac" --release 11 -encoding UTF-8 -d "$B/tests" \
+  "$ROOT/android/app/java/org/nimbusrecomp/sbk/Disc.java" "$ROOT/android/tests/DiscTest.java"
+"$JAVA_HOME/bin/java" -cp "$B/tests" org.nimbusrecomp.sbk.DiscTest
 
 echo "== resources and Java"
 RES="$B/res"
 rm -rf "$RES" "$B/java" "$B/classes" && mkdir -p "$RES/values" "$RES/mipmap-xxhdpi" "$B/classes"
-printf '<resources><string name="eop_version">%s</string></resources>\n' "$EOP_VERSION" > "$RES/values/strings.xml"
+# Share the desktop's accepted DOLs. Package only known native libraries,
+# never an entire APK or any content from the player's storage.
+python3 -IB - "$ROOT/scripts" "$RES/values/strings.xml" "$LIBS" "$EOP_VERSION" <<'PY'
+import hashlib
+import os
+from pathlib import Path
+import re
+import sys
+from xml.etree import ElementTree as ET
+import zipfile
+
+sys.path.insert(0, sys.argv[1])
+from sbkdisc import GAMES
+
+libs = Path(sys.argv[3])
+source = os.environ.get("SBK_24_APK")
+pins = {
+    "GD7E70": "d1c4a3b829d2dfc7e738d3112656f2b26af18b7e09692aa9ab1a308ff61bc62d",
+    "GZ3E70": "9a668da42f24e8018f0631097e29426663d47ed0c8bf77bb872e7086451343b2",
+    "GZEE70": "de19029732679d5347e94cea53b4a8c62b21bbb7e41fc941b81cd2f2f0ac08f4",
+}
+if source is not None:
+    if not Path(source).is_file() or not zipfile.is_zipfile(source):
+        sys.exit("SBK_24_APK must point to the original 2.4 arm64 APK")
+    if pins.keys() != GAMES.keys():
+        sys.exit("The pinned core set does not match the launcher")
+    with zipfile.ZipFile(source) as z:
+        for game, expected in pins.items():
+            name = "lib" + game + ".so"
+            member = "lib/arm64-v8a/" + name
+            if z.namelist().count(member) != 1 or z.getinfo(member).file_size > 256 << 20:
+                sys.exit(f"Missing, duplicated or oversized 2.4 library: {name}")
+            digest = hashlib.sha256()
+            with z.open(member) as src, (libs / name).open("xb") as dst:
+                for part in iter(lambda: src.read(1 << 20), b""):
+                    digest.update(part)
+                    dst.write(part)
+            if digest.hexdigest() != expected:
+                sys.exit(f"{name} does not match the approved 2.4 Android core")
+            print(f"{name} verified")
+r = ET.Element("resources")
+ET.SubElement(r, "bool", name="bundled_cores").text = "true" if source is not None else "false"
+ET.SubElement(r, "string", name="eop_version").text = sys.argv[4]
+# The LAN handshake includes the same per-game idle option as the desktop.
+profiles = ET.SubElement(r, "string-array", name="idle_specs")
+for game in GAMES:
+    path = Path(sys.argv[1]).parent / "lift" / game / "idle.txt"
+    spec = path.read_text().strip() if path.is_file() else ""
+    if not spec or spec == "0":
+        continue
+    if not re.fullmatch(r"0x[0-9a-fA-F]+:-?[0-9]+", spec):
+        sys.exit(f"Invalid idle specification for {game}")
+    ET.SubElement(profiles, "item").text = game + "=" + spec
+discs = ET.SubElement(r, "string-array", name="disc_digests")
+for game, (_, digest) in GAMES.items():
+    ET.SubElement(discs, "item").text = game + "=" + digest
+ET.ElementTree(r).write(sys.argv[2], encoding="utf-8")
+PY
 cp "$ROOT/android/app/icon.png" "$RES/mipmap-xxhdpi/icon.png"
 "$ANDROID_BUILD_TOOLS/aapt2" compile --dir "$RES" -o "$B/res.zip"
 "$ANDROID_BUILD_TOOLS/aapt2" link -o "$B/base.apk" -I "$ANDROID_JAR" --manifest "$ROOT/android/app/AndroidManifest.xml" \
   --java "$B/java" --auto-add-overlay "$B/res.zip" --min-sdk-version 30 --target-sdk-version 33
 SDLJ="$EOP/java"
-find "$ROOT/android/app/java" "$SDLJ" "$B/java" -name '*.java' > "$B/sources.txt"
-"$JAVA_HOME/bin/javac" -source 11 -target 11 -nowarn -encoding UTF-8 -cp "$ANDROID_JAR" -d "$B/classes" @"$B/sources.txt" 2>&1 | grep -v "^warning\|^Note:" || true
-"$ANDROID_BUILD_TOOLS/d8" --release --min-api 30 --lib "$ANDROID_JAR" --output "$B" $(find "$B/classes" -name '*.class')
+mapfile -d "" -t java_files < <(find "$ROOT/android/app/java" "$SDLJ" "$B/java" -name '*.java' -print0)
+"$JAVA_HOME/bin/javac" -source 11 -target 11 -nowarn -encoding UTF-8 -cp "$ANDROID_JAR" -d "$B/classes" "${java_files[@]}"
+mapfile -d "" -t classes < <(find "$B/classes" -name '*.class' -print0)
+"$ANDROID_BUILD_TOOLS/d8" --release --min-api 30 --lib "$ANDROID_JAR" --output "$B" "${classes[@]}"
 
 echo "== APK"
 cp "$B/base.apk" "$B/unsigned.apk"
@@ -68,4 +138,8 @@ fi
 "$ANDROID_BUILD_TOOLS/apksigner" sign --ks "$KEYSTORE" --ks-pass "pass:${SBK_KEY_PASS:-sbk-android}" --ks-key-alias sbk \
   --out "$OUT/sbk.apk" "$B/aligned.apk"
 "$ANDROID_BUILD_TOOLS/apksigner" verify "$OUT/sbk.apk"
-ls -la "$OUT/sbk.apk"
+"$ANDROID_BUILD_TOOLS/zipalign" -c -P 16 4 "$OUT/sbk.apk"
+for lib in "$LIBS"/*.so; do
+  unzip -p "$OUT/sbk.apk" "lib/arm64-v8a/${lib##*/}" | cmp - "$lib"
+done
+ls -lh "$OUT/sbk.apk"
