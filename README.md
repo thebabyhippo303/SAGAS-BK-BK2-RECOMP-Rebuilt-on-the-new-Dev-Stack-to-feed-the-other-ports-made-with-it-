@@ -61,6 +61,16 @@ Tap the eye to open **Controls**. On a handheld with a built-in gamepad, turn of
 **Hide them when a controller is connected** to show the touch buttons. Hold the eye to move
 or resize a control, then choose **Done**. Each game remembers its own layout and button assignments.
 
+### Sagas with HD textures and cel shading
+
+![Sagas running on a Retroid Pocket 5 with HD scenery, cel shading and the GameCube touch layout](docs/screenshots/android-sagas-hd-cel.webp)
+
+*The Arrival on a Retroid Pocket 5 · Snapdragon 865 · 3× internal resolution (1920×1440) · Android HD pack*
+
+In this frame the HUD reads **29.5 / 30 FPS** at **34% CPU**. The **297% Max** figure estimates
+how fast the game could run without frame pacing under that load. The game is running at normal speed.
+This capture uses a custom button mapping.
+
 ### Launchers & In-Game Overlay
 
 | Linux GTK3 Launcher | Windows 11 Launcher (`sbk-windows-x86_64.zip`) | Android Launcher (Retroid Pocket 5 · `sbk.apk`) |
