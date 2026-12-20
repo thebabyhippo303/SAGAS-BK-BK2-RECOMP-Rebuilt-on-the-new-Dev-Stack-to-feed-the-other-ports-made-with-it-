@@ -5,6 +5,8 @@
 #   - pinned Eye of Providence 0.1.9 Windows x64 release (app/eye-of-providence-0.1.9-windows-x86_64/, SHA-256 checked)
 #   - launcher, lift profiles (70c9e2c), setup/lift scripts, PLAY.cmd, and empty work/ folder
 #   - optional SBK_BUNDLED_CORES_DIR: bundle verified 2.4 Windows DLLs into app/cores/<GID>/ for all-in-one release packaging
+#   - optional SBK_PYTHON_TK_ZIP: bundle a portable CPython/Tk runtime into app/python/ and compile SBK.exe GUI stub
+#   - optional SBK_PYTHON_TK_SHA256: expected SHA-256 for SBK_PYTHON_TK_ZIP
 #   - zero game data, discs, or saves
 #
 #   scripts/package_windows.sh   -> ../work/windows/sbk-windows-x86_64.zip
@@ -70,7 +72,7 @@ for s in gc_ax gc_host gc_disc gc_lan; do
   "$CXX" -std=c++17 -O3 -DNDEBUG "${INC[@]}" -c "$KAMI/src/$s.cpp" -o "$OBJ/$s.o"
 done
 
-"$CXX" -static -o "$APP/bin/kami-gc.exe" "$OBJ"/*.o -lws2_32
+"$CXX" -static -Wl,--image-base,0x180000000 -Wl,--dynamicbase -Wl,--high-entropy-va -o "$APP/bin/kami-gc.exe" "$OBJ"/*.o -lws2_32
 [ -n "$STRIP" ] && [ -x "$STRIP" ] && "$STRIP" --strip-unneeded "$APP/bin/kami-gc.exe"
 
 for f in LICENSE PROVENANCE.md README.md; do [ -f "$ROOT/$f" ] && cp "$ROOT/$f" "$APP/$f"; done
@@ -89,6 +91,20 @@ if [ -n "${SBK_BUNDLED_CORES_DIR:-}" ]; then
   done
 fi
 
+if [ -n "${SBK_PYTHON_TK_ZIP:-}" ]; then
+  [ -f "$SBK_PYTHON_TK_ZIP" ] || { echo "package_windows.sh: missing SBK_PYTHON_TK_ZIP=$SBK_PYTHON_TK_ZIP" >&2; exit 1; }
+  if [ -n "${SBK_PYTHON_TK_SHA256:-}" ]; then
+    echo "$SBK_PYTHON_TK_SHA256  $SBK_PYTHON_TK_ZIP" | sha256sum -c --quiet || { echo "package_windows.sh: $SBK_PYTHON_TK_ZIP SHA-256 mismatch" >&2; exit 1; }
+  fi
+  echo "== bundled Python/Tk runtime"
+  mkdir -p "$APP/python"
+  unzip -q "$SBK_PYTHON_TK_ZIP" -d "$APP/python"
+  [ -f "$APP/python/pythonw.exe" ] || { echo "package_windows.sh: SBK_PYTHON_TK_ZIP missing pythonw.exe at root" >&2; exit 1; }
+  echo "== GUI launcher stub (SBK.exe)"
+  "$CC" -std=c11 -O2 -municode -mwindows -Wall -Wextra -Werror -o "$STAGE/SBK.exe" "$ROOT/scripts/sbk_launcher_stub.c"
+  [ -n "$STRIP" ] && [ -x "$STRIP" ] && "$STRIP" --strip-unneeded "$STAGE/SBK.exe"
+fi
+
 printf '@echo off\r\nrem SPDX-License-Identifier: GPL-3.0-only\r\nrem Start the Dragon Ball Z: Sagas, Budokai and Budokai 2 launcher.\r\ncall "%%~dp0app\\scripts\\launcher.cmd"\r\n' > "$STAGE/PLAY.cmd"
 
 # Gate: zero game data, discs, or saves in the staged package.
@@ -97,7 +113,7 @@ if find "$STAGE" -type f \( -iname '*.iso' -o -iname '*.gcm' -o -iname '*.rvz' -
   exit 1
 fi
 if [ -z "${SBK_BUNDLED_CORES_DIR:-}" ]; then
-  if find "$STAGE" -type f -iname '*.dll' ! -path "*/$EOP_NAME/*" | grep -q .; then
+  if find "$STAGE" -type f -iname '*.dll' ! -path "*/$EOP_NAME/*" ! -path "*/app/python/*" | grep -q .; then
     echo "package_windows.sh: refusing to package unexpected DLL outside Eye of Providence" >&2
     exit 1
   fi
