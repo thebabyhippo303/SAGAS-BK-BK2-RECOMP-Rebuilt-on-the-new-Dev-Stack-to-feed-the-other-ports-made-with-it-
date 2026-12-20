@@ -242,11 +242,29 @@
     2-hit combo on Gohan, staying bit-identical through 76,563 fields (1,277.33 guest seconds, 1,260+ consecutive
     24 MiB RAM hash checks, 4,183,241 typed draws, 0 FIFO bytes, 0 desyncs). Quitting on RP5 ended the Windows 11
     session cleanly with "The other player left." shown in the Windows launcher.
+  - **Budokai (`GD7E70`, Android host → Windows 11 joiner):** RP5 tapped HOST ON LAN, Windows 11 clicked JOIN ON LAN
+    (auto-discovered over Wi-Fi, 2 MiB card transferred Android → Windows). RP5 (Player 1) drove Load Game ("Load
+    successful." on both without desync) → Main Menu → Duel → 1P vs 2P → Select Characters where Windows 11's Left
+    arrow moved only the 2P cursor (Krillin → Tien) while 1P stayed on Goku on both screens; both confirmed into a
+    live Grassland fight with character shadows at both fighters' feet (60.0 FPS at `1280x960` / `640x480`, ~17–25 ms
+    ping, delay 3 direct), 1P Goku landed a punch-kick combo on Tien and Windows 11 2P Tien countered on Goku,
+    staying bit-identical through 37,566 fields (626.73 guest seconds, 626 consecutive 24 MiB RAM hash checks,
+    951,834 typed draws, 0 FIFO bytes, 0 desyncs). Closing the Windows 11 window ended the RP5 session cleanly back
+    to the Android launcher.
+  - **Budokai (`GD7E70`, Linux x86-64 host → Windows 11 x64 joiner, completing all three OS pairs):** Laptop Linux
+    (Intel Arc, Eye of Providence 0.1.7) clicked HOST ON LAN, Windows 11 (RTX 5070, Eye of Providence 0.1.7) clicked
+    JOIN ON LAN (auto-discovered over Wi-Fi, 2 MiB card transferred Linux → Windows). Linux (Player 1) drove Load
+    Game ("Load successful." on both) → Main Menu → Duel → 1P vs 2P → Select Characters where Windows 11's Left arrow
+    moved only the 2P cursor (Krillin → Tien) while 1P stayed on Goku on both screens; both confirmed into a live
+    Grassland fight with character shadows at both fighters' feet (59.8–60.2 FPS at `640x480` / `1280x960`, ~16–24 ms
+    ping, delay 3 direct), Linux 1P Goku landed a `2 HIT!` combo on Tien and Windows 11 2P Tien countered on Goku,
+    staying bit-identical through 22,142 fields (369.40 guest seconds, 369 consecutive 24 MiB RAM hash checks,
+    701,509 typed draws, 0 FIFO bytes, 0 desyncs). Closing the Windows 11 window ended the Linux session cleanly with
+    "The other player left." shown in the Linux launcher.
   - Windows launcher fix (`launcher/launcher_tk.py`): `STOP LAN GAME` on Windows now terminates the whole child
     process tree (`taskkill /F /T /PID`) so stopping a hosted LAN wait does not leave `sbk-gc.exe --lan-host`
     running under `run.py`.
 
 ## Not done yet
 
-Cross-platform LAN proof for Windows ↔ Linux (and Budokai on Windows LAN); Windows and Android downloadable packages;
-Windows and Android public Nimbus Lifter builds.
+Windows and Android downloadable packages; Windows and Android public Nimbus Lifter builds.
