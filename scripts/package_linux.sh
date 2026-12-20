@@ -103,7 +103,7 @@ run_path = Path(sys.argv[1])
 out_dir = Path(sys.argv[2])
 
 TRAILER = struct.Struct('<8s3Q')
-ENTRY = struct.Struct('<64sIIQQQQ')
+ENTRY = struct.Struct('<24sIIQQQQ')
 MAGIC = b'SAGASPK1'
 EXPECTED = {
     'GD7E70.core-v3':   ('GD7E70', 'GD7E70.so',      '63f5285b0af44d626ac5a2cac347589923cda9a8da4f305ac08b8d8086450337'),
