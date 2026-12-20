@@ -53,7 +53,7 @@ def main():
         icon_path = WORK / "icon.png"
         square_icon(disc, icon_path)
         icon = str(icon_path)
-    entry = dest / "power-rangers-dino-thunder-tnrp.desktop"
+    entry = dest / "dbz-sagas-budokai-tnrp.desktop"
     entry.write_text(
         "[Desktop Entry]\n"
         "Type=Application\n"

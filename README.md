@@ -64,13 +64,14 @@ In a game, the Eye of Providence button at the top left opens its menu; QUIT the
   is player 1 and controller 2 is player 2; with one controller the keyboard is
   player 2. Choose the game's own two-player mode in its menus (1P vs 2P in
   Budokai and Budokai 2, Two Players in Sagas).
-- **HOST ON LAN / JOIN ON LAN**: two devices on the same local network, each
-  with its own screen. The host is player 1 and the joiner player 2. The joiner
-  needs no address: the host announces itself on the network and JOIN ON LAN
-  takes the first host of the same game. Both devices need the same disc dump,
-  the same core and the same version of this port; the host refuses a joiner
-  that differs and says why. The joiner plays on a copy of the host's memory
-  card, so its own card is not used or changed.
+- **HOST ON LAN / JOIN ON LAN**: two devices on the same local network (Linux,
+  Windows or Android, including cross-platform pairs), each with its own screen.
+  The host is player 1 and the joiner player 2. The joiner needs no address: the
+  host announces itself on the local network (directed subnet broadcast plus
+  global broadcast) and JOIN ON LAN takes the first host of the same game. Both
+  devices need the same disc dump, compatible core ABI and host protocol version;
+  the host refuses a joiner that differs and says why. The joiner plays on a copy
+  of the host's memory card, so its own card is not used or changed.
 
   How it works (`host/gc_lan.cpp`): both devices run the same game from
   power-on in lockstep. At the start of every video field each device sends

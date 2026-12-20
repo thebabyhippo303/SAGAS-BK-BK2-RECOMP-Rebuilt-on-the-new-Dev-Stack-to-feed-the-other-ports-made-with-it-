@@ -4811,10 +4811,25 @@ int main(int argc, char** argv) {
             if (!m.disc.is_disc()) h = sbk::lan_file_fingerprint(opt.disc, h);
             id.disc = h;
         }
-        id.core = sbk::lan_file_fingerprint(opt.core);
-        for (const auto& rc : opt.rel_cores) // ID:BASE:BSS:PATH
-            id.core = sbk::lan_file_fingerprint(rc.substr(rc.find(':', rc.find(':', rc.find(':') + 1) + 1) + 1), id.core);
-        id.host = sbk::lan_file_fingerprint(sbk_self_path());
+        // Cross-platform identity (Linux x86-64, Windows x64, Android arm64):
+        // Compare logical core ABI/layout and host protocol/determinism version rather than OS-specific
+        // executable/library bytes; the 60-field main-RAM hash check verifies determinism on every pair.
+        {
+            uint64_t ch = sbk::lan_fingerprint("sbk-core-abi-v1", 15);
+            for (const Core& c : m.cores) {
+                const u32 meta[4] = {
+                    c.module ? c.module->module_version : 0u,
+                    c.module ? c.module->state_version : 0u,
+                    c.module ? c.module->state_bytes : 0u,
+                    c.has_gx ? 1u : 0u,
+                };
+                if (c.module) ch = sbk::lan_fingerprint(c.module->game, sizeof(c.module->game), ch);
+                ch = sbk::lan_fingerprint(meta, sizeof(meta), ch);
+            }
+            id.core = ch;
+        }
+        static constexpr const char kLanHostProto[] = "sbk-gc-lan-v1";
+        id.host = sbk::lan_fingerprint(kLanHostProto, sizeof(kLanHostProto) - 1);
         {
             std::string o = opt.idle;
             for (const auto& s : opt.rel_images) o += "|" + s;

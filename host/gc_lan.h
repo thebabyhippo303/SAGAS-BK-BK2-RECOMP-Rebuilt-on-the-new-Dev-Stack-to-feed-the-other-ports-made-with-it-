@@ -23,11 +23,11 @@ struct LanPad {          // one field's pad as it travels (8 bytes)
     uint8_t l = 0, r = 0;
 };
 
-struct LanIdentity {     // what must match for two devices to play together
+struct LanIdentity {     // what must match for two devices to play together (platform-independent)
     char game_id[8] = {};
     uint64_t disc = 0;    // disc header and file table
-    uint64_t core = 0;    // the lifted core file(s)
-    uint64_t host = 0;    // this host program
+    uint64_t core = 0;    // logical core ABI and layout (cross-platform: Linux/Windows/Android)
+    uint64_t host = 0;    // host determinism/protocol version (cross-platform)
     uint64_t options = 0; // options that change what the game runs (idle loop, REL images)
 };
 

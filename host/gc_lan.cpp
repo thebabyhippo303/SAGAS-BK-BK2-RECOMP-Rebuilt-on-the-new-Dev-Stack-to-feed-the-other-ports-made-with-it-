@@ -21,6 +21,8 @@ static int poll_one(int s, int ms) {
 }
 #else
 #include <arpa/inet.h>
+#include <ifaddrs.h>
+#include <net/if.h>
 #include <netdb.h>
 #include <netinet/in.h>
 #include <poll.h>
@@ -117,6 +119,47 @@ int udp_socket(uint16_t port, bool broadcast) {
     return s;
 }
 
+// Collect directed IPv4 broadcast addresses of active local interfaces (e.g. 192.168.1.255) alongside
+// INADDR_BROADCAST and loopback so LAN discovery reaches peers across Wi-Fi and multi-NIC hosts.
+std::vector<uint32_t> lan_broadcast_addrs(int sock) {
+    std::vector<uint32_t> out;
+    auto add = [&](uint32_t addr_net) {
+        if (addr_net == 0) return;
+        if (std::find(out.begin(), out.end(), addr_net) == out.end()) out.push_back(addr_net);
+    };
+#ifdef _WIN32
+    INTERFACE_INFO ifs[32];
+    DWORD bytes = 0;
+    if (sock >= 0 && WSAIoctl(SOCKET(sock), SIO_GET_INTERFACE_LIST, nullptr, 0, ifs, sizeof(ifs), &bytes, nullptr, nullptr) == 0) {
+        const size_t n = bytes / sizeof(INTERFACE_INFO);
+        for (size_t i = 0; i < n; ++i) {
+            const ULONG fl = ifs[i].iiFlags;
+            if (!(fl & IFF_UP) || (fl & IFF_LOOPBACK) || !(fl & IFF_BROADCAST)) continue;
+            if (ifs[i].iiAddress.Address.sa_family != AF_INET) continue;
+            const uint32_t ip = ifs[i].iiAddress.AddressIn.sin_addr.s_addr;
+            const uint32_t mask = ifs[i].iiNetmask.AddressIn.sin_addr.s_addr;
+            if (mask != 0) add(ip | ~mask);
+        }
+    }
+#else
+    (void)sock;
+    ifaddrs* list = nullptr;
+    if (getifaddrs(&list) == 0 && list) {
+        for (ifaddrs* p = list; p; p = p->ifa_next) {
+            if (!p->ifa_addr || p->ifa_addr->sa_family != AF_INET) continue;
+            if (!(p->ifa_flags & IFF_UP) || (p->ifa_flags & IFF_LOOPBACK) || !(p->ifa_flags & IFF_BROADCAST)) continue;
+            if (p->ifa_broadaddr && p->ifa_broadaddr->sa_family == AF_INET) {
+                add(reinterpret_cast<const sockaddr_in*>(p->ifa_broadaddr)->sin_addr.s_addr);
+            }
+        }
+        freeifaddrs(list);
+    }
+#endif
+    add(htonl(INADDR_BROADCAST));
+    add(htonl(INADDR_LOOPBACK));
+    return out;
+}
+
 const char* refuse_reason(const LanIdentity& mine, const LanIdentity& theirs) {
     if (std::memcmp(mine.game_id, theirs.game_id, sizeof mine.game_id) != 0) return "That device is playing another game.";
     if (mine.disc != theirs.disc) return "The two discs are different images of the game (use the same dump on both devices).";
@@ -194,11 +237,10 @@ bool Lan::start(const LanConfig& cfg, const LanIdentity& id, std::vector<uint8_t
         sock_ = udp_socket(cfg_.port, false);
         if (sock_ < 0) { error = "LAN: port " + std::to_string(cfg_.port) + " is in use on this device"; return false; }
         const int beacon = udp_socket(0, true);
-        sockaddr_in all{}, self{};
-        all.sin_family = self.sin_family = AF_INET;
-        all.sin_port = self.sin_port = htons(uint16_t(cfg_.port + 1));
-        all.sin_addr.s_addr = htonl(INADDR_BROADCAST);
-        self.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        const std::vector<uint32_t> bcast_addrs = lan_broadcast_addrs(beacon);
+        sockaddr_in dst{};
+        dst.sin_family = AF_INET;
+        dst.sin_port = htons(uint16_t(cfg_.port + 1));
         std::fprintf(stderr, "sbk-gc: LAN: hosting %s, waiting for a player to join\n", id_.game_id);
         state_ = "waiting for a player";
         double last_beacon = 0;
@@ -210,8 +252,10 @@ bool Lan::start(const LanConfig& cfg, const LanIdentity& id, std::vector<uint8_t
                 w.u16(cfg_.port);
                 w.text(cfg_.name, 32);
                 if (beacon >= 0) {
-                    sendto(beacon, reinterpret_cast<const char*>(w.b.data()), int(w.b.size()), 0, reinterpret_cast<sockaddr*>(&all), sizeof all);
-                    sendto(beacon, reinterpret_cast<const char*>(w.b.data()), int(w.b.size()), 0, reinterpret_cast<sockaddr*>(&self), sizeof self);
+                    for (uint32_t a : bcast_addrs) {
+                        dst.sin_addr.s_addr = a;
+                        sendto(beacon, reinterpret_cast<const char*>(w.b.data()), int(w.b.size()), 0, reinterpret_cast<sockaddr*>(&dst), sizeof dst);
+                    }
                 }
                 last_beacon = now_s();
             }

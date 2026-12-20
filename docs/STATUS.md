@@ -163,6 +163,23 @@
   export, and prints one line before any crash it cannot resume; the launchers show that line (or a loud stop's reason)
   instead of the log's last lines. Not yet on Windows: a controller, LOCAL 2 PLAYERS, LAN.
 
+- Cross-platform LAN play (`host/gc_host.cpp`, `host/gc_lan.cpp`): LAN identity now compares platform-independent
+  fields — `game_id`, disc header + FST fingerprint, logical core ABI/layout (`module_version`, `state_version`,
+  `state_bytes`, `has_gx`), host protocol/determinism tag (`sbk-gc-lan-v1`), and REL/idle options — rather than
+  OS-specific host/core executable bytes, while keeping the 60-field main-RAM hash check to catch any divergence.
+  Host beacons now also send to directed IPv4 subnet broadcast addresses (`getifaddrs` on Linux/Android,
+  `SIO_GET_INTERFACE_LIST` on Windows) alongside `255.255.255.255` and loopback.
+- Cross-platform LAN proof (Laptop Linux x86-64 ↔ Retroid Pocket 5 Android arm64, over Wi-Fi LAN, through both
+  launchers): Budokai 2 (`GZ3E70`) hosted from the Linux launcher (HOST ON LAN) and joined automatically by the
+  RP5 Android launcher (JOIN ON LAN, Eye of Providence 0.1.8, updated APK keeping discs/cores/saves intact). The
+  2 MiB memory card transferred from Linux to Android, Load Game loaded the save on both, Dueling → 1P vs 2P
+  opened Character Select where the RP5's physical D-pad RIGHT moved only the 2P cursor from Goku to Gohan on
+  both screens; both players confirmed (Goku vs Gohan on Island, 60.0 FPS at 100% speed, ~17–32 ms ping, delay 3
+  direct), RP5 2P punched and knocked 1P Goku ring-out, and both sides stayed bit-identical through 46,523 fields
+  (776.16 guest seconds, 720+ consecutive 24 MiB RAM hash checks, 0 desyncs). Quitting on Linux ended the RP5
+  session cleanly with "The other player left."
+
 ## Not done yet
 
-LAN play between two machines; LAN on Android (it needs two Android devices); Windows packages; an Android package; lifting the cores with the Nimbus Lifter.
+Cross-platform LAN runs for Budokai and Sagas (Linux ↔ Android) and Windows ↔ Linux/Android; Windows and Android
+downloadable packages; lifting the cores with the Nimbus Lifter.
