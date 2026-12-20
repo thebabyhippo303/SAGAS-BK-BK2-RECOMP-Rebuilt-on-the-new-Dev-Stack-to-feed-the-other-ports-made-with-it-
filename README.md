@@ -67,11 +67,19 @@ Vulkan is required.
 The Android app (arm64, Android 11 or later, a GPU with Vulkan) is built on Linux with `android/build.sh`: the
 Android NDK r29, build-tools 35 and a JDK 17 or later (the script's header lists what it needs). The APK holds the
 host, Eye of Providence 0.1.8 for Android (the renderer with SDL3, downloaded from its release and checked against
-the pinned SHA-256), and a launcher like the desktop one. In the launcher choose the
-game, then Choose disc (the disc stays where it is; the app reads it through the permission Android gives) and
-Choose core (the game's Android core, copied into the app), then PLAY, LOCAL 2 PLAYERS, HOST ON LAN or JOIN ON LAN.
-In a game, the Eye of Providence button at the top left opens its menu; QUIT there goes back to the launcher.
-`android/build.sh` makes a signing key on its first build: keep it, an update must be signed with the same key.
+the pinned SHA-256), and a launcher like the desktop one. To lift and cross-compile a game's Android arm64 core
+from your USA disc using the public Nimbus Lifter (`70c9e2c`) and NDK r29, run:
+
+```
+ANDROID_NDK=/path/to/android-ndk-r29 android/make_core.sh /path/to/game.iso
+```
+
+It writes the stripped arm64 core to `../work/<game id>/android-core/<game id>.so` (copy it onto the device).
+In the launcher choose the game, then Choose disc (the disc stays where it is; the app reads it through the
+permission Android gives) and Choose core (the game's Android core, copied into the app), then PLAY, LOCAL 2
+PLAYERS, HOST ON LAN or JOIN ON LAN. In a game, the Eye of Providence button at the top left opens its menu;
+QUIT there goes back to the launcher. `android/build.sh` makes a signing key on its first build: keep it, an
+update must be signed with the same key.
 
 ## Controls and Steam Deck / controllers
 

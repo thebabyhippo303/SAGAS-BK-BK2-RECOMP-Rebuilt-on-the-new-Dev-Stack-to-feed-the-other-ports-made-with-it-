@@ -265,6 +265,32 @@
     process tree (`taskkill /F /T /PID`) so stopping a hosted LAN wait does not leave `sbk-gc.exe --lan-host`
     running under `run.py`.
 
+- Android arm64 public Nimbus Lifter cores (`android/make_core.sh`, pinned Nimbus Lifter `70c9e2c` + Android NDK
+  r29, `-O2`) and updated signed `sbk.apk` (`8.9 MB`, Eye of Providence 0.1.8, including the portable 32 MiB
+  VMEM window in `host/gc_host.cpp`, SHA-256 `4a9f7879…3754`). `android/make_core.sh` reuses a game's portable C
+  tree in `../work/<game id>/ppc/source/build.json` (or lifts it fresh) and stages an AArch64 `"+w"` overlay for
+  the one x86-only `"+x"` FP barrier constraint in `funcs/sagas_dc.h` without modifying `ppc/source/`. Update-installed
+  onto the Retroid Pocket 5 (Android 13, Snapdragon 865, preserving discs and saves) and played through the app's
+  launcher using "Choose core..." with all three freshly cross-compiled public arm64 cores (no supplied 2.4 cores):
+  - **Sagas (`GZEE70`):** 317 compilation units, 171.1 MiB stripped (`GZEE70.so` SHA-256 `9fed3b0c…2224`). Booted
+    past logos and intro movies through Main Menu → Play Sagas → Normal → One Player → Saiyan Saga: The Arrival,
+    where Goku ran across the field under pad stick control at the game's 29.2–30.9 FPS (`640x480`, 133–144% max
+    headroom, 18,504 fields, 165,657 typed draws, 0 FIFO bytes, 0 mid-game shader compiles, 0 loud stops, clean
+    quit from Eye of Providence menu).
+  - **Budokai 2 (`GZ3E70`):** 216 compilation units, 103.1 MiB stripped (`GZ3E70.so` SHA-256 `285e3771…aa37`).
+    Booted past logos and intro movie (28.5 FPS during software movie decode on un-PGO'd `-O2` portable lifted C),
+    loaded the existing Slot A save ("Data successfully loaded."), navigated Main Menu → Dueling → 1P vs COM →
+    Goku vs Goku on Island into live combat at 50.6–51.6 FPS (`640x480`, 85% speed / 91% max headroom on
+    un-PGO'd portable `-O2` vs 60 FPS on the 2.4 PGO+BOLT+fastmem core), START brought up "1P PAUSE" (29,179
+    fields, 2,098,058 typed draws, 0 FIFO bytes, 0 loud stops, clean quit).
+  - **Budokai (`GD7E70`):** 185 compilation units, 97.4 MiB stripped (`GD7E70.so` SHA-256 `65466c26…486f`).
+    Booted past logos, loaded the existing Slot A save ("Load successful."), navigated Main Menu → Duel →
+    1P vs COM → Goku vs Krillin on Grassland into live combat with each fighter's shadow at his feet at
+    39.2–47.4 FPS (`640x480`, 68% speed / 75% max headroom on un-PGO'd portable `-O2` vs 60 FPS on the 2.4
+    PGO+BOLT+fastmem core), START brought up "1P PAUSE" (30,900 fields, 1,178,421 typed draws, 0 FIFO bytes,
+    0 loud stops, clean quit).
+
 ## Not done yet
 
-Windows and Android downloadable packages; Windows and Android public Nimbus Lifter builds.
+Windows downloadable package; Windows public Nimbus Lifter builds; publishing downloadable release artefacts
+(Windows zip and signed Android APK).
