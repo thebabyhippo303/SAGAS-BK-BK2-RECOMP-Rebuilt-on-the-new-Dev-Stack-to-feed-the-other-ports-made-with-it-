@@ -73,6 +73,16 @@ Choose core (the game's Android core, copied into the app), then PLAY, LOCAL 2 P
 In a game, the Eye of Providence button at the top left opens its menu; QUIT there goes back to the launcher.
 `android/build.sh` makes a signing key on its first build: keep it, an update must be signed with the same key.
 
+## Controls and Steam Deck / controllers
+
+- **Keyboard:** `F1` or `Escape` opens the in-game Eye of Providence menu (video, audio, controls, saves), `F3` toggles
+  the performance overlay, and `F11` toggles full screen. The launcher's **Controls** button lists the GameCube pad keys.
+- **Controllers and Steam Deck:** pressing **Back (View / Select) + Start (Menu)** together opens the in-game Eye of
+  Providence menu immediately on any controller (GameCube has no Select button, so nothing in the game is disturbed,
+  even when SteamOS or the desktop keeps the Guide / Home button). You can also pick a single **Controller menu** button
+  in the launcher's Settings (`Guide / Home`, `Back / View / Select`, `Left stick (L3)`, `Right stick (R3)`,
+  `Share / Capture`, or `Back + Start only`), or rebind it in the in-game menu under Shortcuts.
+
 ## Playing together
 
 - **LOCAL 2 PLAYERS** (launcher, under PLAY): two people, one screen. Controller 1

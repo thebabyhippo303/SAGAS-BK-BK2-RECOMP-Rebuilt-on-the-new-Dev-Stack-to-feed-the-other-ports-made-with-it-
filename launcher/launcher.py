@@ -37,11 +37,19 @@ REPO_URL = "https://github.com/thebabyhippo303/SAGAS-BK-BK2-RECOMP-Rebuilt-on-th
 # The three games, in the order the launcher shows them (sbkdisc.GAMES holds their titles and main.dol digests).
 GAME_IDS = ("GZEE70", "GD7E70", "GZ3E70")
 SHORT = {"GZEE70": "Sagas", "GD7E70": "Budokai", "GZ3E70": "Budokai 2"}
-DEFAULTS = {"game": "GZEE70", "discs": {}, "scale": 2, "fullscreen": False, "vsync": False, "overlay": True, "volume": 100}
+DEFAULTS = {"game": "GZEE70", "discs": {}, "scale": 2, "pad_menu": "guide", "fullscreen": False, "vsync": False, "overlay": True, "volume": 100}
 SCALES = [(1, "1x  640 x 480 (original)"), (2, "2x  1280 x 960"), (3, "3x  1920 x 1440"),
           (4, "4x  2560 x 1920"), (5, "5x  3200 x 2400"), (6, "6x  3840 x 2880")]
+PAD_MENUS = [
+    ("guide", "Guide / Home (default)"),
+    ("back", "Back / View / Select"),
+    ("leftstick", "Left stick (L3)"),
+    ("rightstick", "Right stick (R3)"),
+    ("misc1", "Share / Capture"),
+    ("none", "Back + Start only"),
+]
 CONTROLS = [
-    ("Keyboard", "GameCube"),
+    ("Keyboard / Pad", "GameCube / Host"),
     ("Arrow keys", "Control stick"),
     ("X", "A"),
     ("Z", "B"),
@@ -52,6 +60,8 @@ CONTROLS = [
     ("T / F / G / H", "D-pad"),
     ("Return", "Start"),
     ("F1 / Escape", "Renderer menu: video, audio, controls, saves"),
+    ("Back + Start (pad)", "Renderer menu on any controller / Steam Deck"),
+    ("Controller menu", "Single-button menu shortcut (chosen in Settings)"),
     ("F3", "Performance overlay"),
     ("F11", "Full screen"),
 ]
@@ -61,8 +71,11 @@ LAN_JOIN_TIP = ("Join a game hosted on your local network with HOST ON LAN. You 
                 "card is not used or changed.")
 LOCAL2_TIP = ("Two players in one window. Controller 1 is player 1 and controller 2 is player 2; with one "
               "controller the keyboard is player 2. Choose the game's two-player mode in its menus.")
+PAD_MENU_TIP = ("Single controller button that opens the in-game Eye of Providence menu. "
+                "Pressing Back (View/Select) + Start together always opens it too.")
 
-LAUNCH_TIP = "Keys follow the GameCube pad (Controls lists them). A controller works too."
+LAUNCH_TIP = ("Keys follow the GameCube pad (Controls lists them). "
+              "On a controller or Steam Deck, Back + Start opens the in-game menu.")
 
 
 def disc_game(path):
@@ -73,12 +86,28 @@ def disc_game(path):
         return None
 
 
+def read_renderer_pad_menu():
+    """The padkey:menu button saved in Eye of Providence's settings.ini, if any."""
+    path = EOP_USER / "settings.ini"
+    if path.is_file():
+        for line in path.read_text(errors="replace").splitlines():
+            if line.startswith("padkey:menu="):
+                return line.split("=", 1)[1].strip()
+    return ""
+
+
 def load_settings():
     s = dict(DEFAULTS)
+    raw = {}
     try:
-        s.update(json.loads(SETTINGS.read_text()))
+        raw = json.loads(SETTINGS.read_text())
     except (OSError, ValueError):
         pass
+    s.update(raw)
+    if "pad_menu" not in raw:
+        eop_pm = read_renderer_pad_menu()
+        if eop_pm:
+            s["pad_menu"] = eop_pm
     s["discs"] = dict(s.get("discs") or {})
     old = s.pop("disc", "")  # one disc per game now: an earlier launcher kept a single one
     for path in [old, *map(str, sorted([*(WORK / "disc").glob("*.iso"), *(WORK / "disc").glob("*.gcm")]))]:
@@ -221,9 +250,20 @@ def write_renderer_settings(s):
         cur.update({k: str(v) for k, v in values.items()})
         path.write_text("".join(f"{k}={v}\n" for k, v in sorted(cur.items())))
     merge(EOP_USER / "settings.ini", {"scale": int(s["scale"]), "fullscreen": int(bool(s["fullscreen"])),
-                                      "vsync": int(bool(s["vsync"])), "audio_volume": int(s["volume"])})
+                                      "vsync": int(bool(s["vsync"])), "audio_volume": int(s["volume"]),
+                                      "padkey:menu": str(s.get("pad_menu") or "guide")})
     rows = int(bool(s["overlay"]))
     merge(EOP_USER / "performance.ini", {k: rows for k in ("fps", "speed", "maximum", "load", "frametime", "vi", "resolution")})
+
+
+def sync_renderer_settings(s):
+    """Keep in-game menu rebinds of padkey:menu in step when a game closes."""
+    eop_pm = read_renderer_pad_menu()
+    if eop_pm and eop_pm != s.get("pad_menu"):
+        s["pad_menu"] = eop_pm
+        save_settings(s)
+        return True
+    return False
 
 
 def check_main():
@@ -380,6 +420,20 @@ def gui_main():
             self.scale.set_active_id(str(self.settings.get("scale", 2)))
             self.scale.connect("changed", lambda c: self.set("scale", int(c.get_active_id())))
             row.pack_end(self.scale, False, False, 0)
+            card.pack_start(row, False, False, 0)
+
+            row = Gtk.Box(spacing=10)
+            row.pack_start(Gtk.Label(label="Controller menu", xalign=0), True, True, 0)
+            self.pad_menu = Gtk.ComboBoxText()
+            for k, text in PAD_MENUS:
+                self.pad_menu.append(k, text)
+            cur_pm = str(self.settings.get("pad_menu") or "guide")
+            if cur_pm not in {k for k, _ in PAD_MENUS}:
+                self.pad_menu.append(cur_pm, f"Custom ({cur_pm})")
+            self.pad_menu.set_active_id(cur_pm)
+            self.pad_menu.set_tooltip_text(PAD_MENU_TIP)
+            self.pad_menu.connect("changed", lambda c: c.get_active_id() and self.set("pad_menu", c.get_active_id()))
+            row.pack_end(self.pad_menu, False, False, 0)
             card.pack_start(row, False, False, 0)
 
             for key, text in (("fullscreen", "Full screen"), ("vsync", "Vertical sync"), ("overlay", "Performance overlay (F3)")):
@@ -602,6 +656,11 @@ def gui_main():
             else:
                 tail = stop_lines(self.log_path.read_text(errors="replace"), rc) if self.log_path else []
                 self.note(f"The game stopped (exit {rc}). Log: {self.log_path}\n" + "\n".join(tail))
+            if sync_renderer_settings(self.settings):
+                pm = str(self.settings.get("pad_menu") or "guide")
+                if not self.pad_menu.set_active_id(pm):
+                    self.pad_menu.append(pm, f"Custom ({pm})")
+                    self.pad_menu.set_active_id(pm)
             self.refresh()
             return False
 

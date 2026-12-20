@@ -112,6 +112,22 @@ def main(L):
         settings["scale"] = next(k for k, t in L.SCALES if t == scale.get())
         save()
     scale.bind("<<ComboboxSelected>>", on_scale)
+
+    pm_row = ttk.Frame(card, style="Card.TFrame")
+    pm_row.pack(fill="x", pady=(2, 4))
+    ttk.Label(pm_row, text="Controller menu", style="Card.TLabel").pack(side="left")
+    pm_items = list(L.PAD_MENUS)
+    cur_pm = str(settings.get("pad_menu") or "guide")
+    if cur_pm not in {k for k, _ in pm_items}:
+        pm_items.append((cur_pm, f"Custom ({cur_pm})"))
+    pad_menu = ttk.Combobox(pm_row, values=[t for _, t in pm_items], state="readonly", width=22)
+    pad_menu.set(next((t for k, t in pm_items if k == cur_pm), pm_items[0][1]))
+    pad_menu.pack(side="right")
+
+    def on_pad_menu(_e):
+        settings["pad_menu"] = next(k for k, t in pm_items if t == pad_menu.get())
+        save()
+    pad_menu.bind("<<ComboboxSelected>>", on_pad_menu)
     for key, text in (("fullscreen", "Full screen"), ("vsync", "Vertical sync"), ("overlay", "Performance overlay (F3)")):
         var = tk.BooleanVar(value=bool(settings.get(key)))
 
@@ -258,6 +274,12 @@ def main(L):
             except OSError:
                 tail = []
             note.configure(text=f"The game stopped (exit {rc}). Log: {state['log']}\n" + "\n".join(tail))
+        if L.sync_renderer_settings(settings):
+            pm = str(settings.get("pad_menu") or "guide")
+            if pm not in {k for k, _ in pm_items}:
+                pm_items.append((pm, f"Custom ({pm})"))
+                pad_menu.configure(values=[t for _, t in pm_items])
+            pad_menu.set(next((t for k, t in pm_items if k == pm), pm_items[0][1]))
         refresh()
 
     def on_controls():
