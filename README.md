@@ -1,6 +1,7 @@
 # Dragon Ball Z: Sagas, Budokai and Budokai 2 · GameCube on the new dev stack
 
 [![License: GPL-3.0-only](https://img.shields.io/badge/License-GPL--3.0--only-blue.svg)](LICENSE)
+[![Release: v0.1.0](https://img.shields.io/badge/Release-v0.1.0%20(Windows%20%2B%20Android)-brightgreen)](https://github.com/thebabyhippo303/SAGAS-BK-BK2-RECOMP-Rebuilt-on-the-new-Dev-Stack-to-feed-the-other-ports-made-with-it-/releases/tag/v0.1.0)
 [![Platforms](https://img.shields.io/badge/Platforms-Linux%20%7C%20Windows%20x64%20%7C%20Android%20arm64-success)](docs/STATUS.md)
 [![Renderer](https://img.shields.io/badge/Renderer-Eye%20of%20Providence%20(Vulkan)-purple)](https://github.com/thebabyhippo303/eye-of-providence)
 [![Lifter](https://img.shields.io/badge/Lifter-Nimbus%20Lifter%2070c9e2c-orange)](https://github.com/thebabyhippo303/Nimbus-Lifter)
@@ -52,10 +53,10 @@ register, instruction, or DSP command is a loud stop that names itself.
 
 ### Launchers & In-Game Overlay
 
-| Desktop Launcher (Linux / Windows) | Android Launcher (Retroid Pocket 5 · arm64) |
-| :---: | :---: |
-| ![Desktop launcher with game picker, LAN buttons, and controller menu selector](docs/screenshots/launcher-desktop.jpg) | ![Android app launcher on Retroid Pocket 5](docs/screenshots/launcher-android.jpg) |
-| *Game picker, Local 2P, Host/Join LAN, Steam Deck menu selector* | *Bundled Eye of Providence 0.1.8, disc/core picker, Local 2P & LAN* |
+| Linux GTK3 Launcher | Windows 11 Launcher (`sbk-windows-x86_64.zip`) | Android Launcher (Retroid Pocket 5 · `sbk.apk`) |
+| :---: | :---: | :---: |
+| ![Linux GTK3 launcher with game picker, LAN buttons, and controller menu selector](docs/screenshots/launcher-desktop.jpg) | ![Windows 11 Tk launcher from extracted downloadable package](docs/screenshots/launcher-windows.jpg) | ![Android app launcher on Retroid Pocket 5](docs/screenshots/launcher-android.jpg) |
+| *Linux GTK3 · Set up, Local 2P, Host/Join LAN, Steam Deck menu selector* | *Windows 11 · Bundled host & Eye of Providence 0.1.7, Set up, Local 2P & LAN* | *Android arm64 · Bundled Eye of Providence 0.1.8, disc/core picker, Local 2P & LAN* |
 
 | Eye of Providence In-Game Menu (`F1` / `Esc` / `Back + Start`) | Android arm64 Live Gameplay (Snapdragon 865) |
 | :---: | :---: |
@@ -114,7 +115,7 @@ launcher.
 On Windows 10 or 11 (x64), with [Python 3](https://www.python.org/downloads/windows/) (with Tcl/Tk) and
 [Git](https://git-scm.com/download/win) installed:
 
-- **Downloadable package (`sbk-windows-x86_64.zip`, built by `scripts/package_windows.sh` or
+- **Downloadable package ([`sbk-windows-x86_64.zip` on Releases](https://github.com/thebabyhippo303/SAGAS-BK-BK2-RECOMP-Rebuilt-on-the-new-Dev-Stack-to-feed-the-other-ports-made-with-it-/releases/tag/v0.1.0), built by `scripts/package_windows.sh` or
   `scripts\package_windows.ps1`):** bundles the prebuilt host (`app\bin\sbk-gc.exe`), the pinned Eye of Providence
   `0.1.7` Windows x64 release, the full GPL-3.0 host source, the launcher, and the Nimbus Lifter profiles, with zero
   game code, discs, cores, or saves. Extract the zip, run `PLAY.cmd`, choose a game and its disc with **Choose disc…**,
@@ -139,7 +140,7 @@ with Vulkan is required.
 
 ## Android
 
-The Android app (`sbk.apk`, arm64, Android 11 or later, a GPU with Vulkan) is built on Linux with `android/build.sh`
+The Android app ([`sbk.apk` on Releases](https://github.com/thebabyhippo303/SAGAS-BK-BK2-RECOMP-Rebuilt-on-the-new-Dev-Stack-to-feed-the-other-ports-made-with-it-/releases/tag/v0.1.0), arm64, Android 11 or later, a GPU with Vulkan) is built on Linux with `android/build.sh`
 (requires Android NDK r29, build-tools 35, and JDK 17+). The APK holds the host (`libmain.so`), Eye of Providence
 `0.1.8` for Android (downloaded from its release and checked against the pinned SHA-256), and a native launcher matching
 the desktop window. To lift and cross-compile a game's Android arm64 core from your USA disc using the public Nimbus

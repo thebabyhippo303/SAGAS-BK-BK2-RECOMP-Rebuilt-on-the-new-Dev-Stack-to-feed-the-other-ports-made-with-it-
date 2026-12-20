@@ -326,6 +326,16 @@
     on Island, and landed a `-110` combo + "1P PAUSE" at 60.0–61.4 FPS (`1280x960`, 100% speed, 150–163% max
     headroom, 35,765 fields, 2,043,605 typed draws, 0 FIFO bytes, 0 loud stops, clean close).
 
+- GitHub Release `v0.1.0` published (`v0.1.0 - Windows x64 and Android arm64 packages (GPL-3.0, bring-your-own-disc)`),
+  attaching the verified GPL-3.0 bring-your-own-disc packages and `SHA256SUMS.txt` (zero game code, discs, cores or
+  saves):
+  - `sbk-windows-x86_64.zip` (`21,679,377` bytes, SHA-256 `37ebd58aed96910765442579ea07bd7ea5489dd99ee560eeed633d5e58c9e503`)
+  - `sbk.apk` (`8,885,113` bytes, SHA-256 `4a9f787947a547b7a44f2db617123d3e2ad3c106dda86007d2efbdb60a5a3754`)
+  - `SHA256SUMS.txt` (`163` bytes, SHA-256 `bd777c222532d1847fb2c4971e58c7a28ab62fbe25d4b6bb850f826ed68f8469`)
+
 ## Not done yet
 
-Publishing downloadable release artefacts (`sbk-windows-x86_64.zip` and signed `sbk.apk`).
+Initial `v0.1.0` bring-up, public Nimbus Lifter (`70c9e2c`) profiles across Linux x86-64 / Windows x64 / Android
+arm64, cross-platform Wi-Fi LAN lockstep across all three OS pairs, and downloadable Windows / Android packages are
+complete. Optional future work: PGO / fastmem tuning for portable `-O2` Android arm64 Budokai 1 & 2 builds, and
+controller / `LOCAL 2 PLAYERS` multi-pad test on Windows.
