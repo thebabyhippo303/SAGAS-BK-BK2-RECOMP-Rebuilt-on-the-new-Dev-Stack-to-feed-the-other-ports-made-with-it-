@@ -7,6 +7,8 @@
 #   - optional SBK_BUNDLED_CORES_DIR: bundle verified 2.4 Windows DLLs into app/cores/<GID>/ for all-in-one release packaging
 #   - optional SBK_PYTHON_TK_ZIP: bundle a portable CPython/Tk runtime into app/python/ and compile SBK.exe GUI stub
 #   - optional SBK_PYTHON_TK_SHA256: expected SHA-256 for SBK_PYTHON_TK_ZIP
+#   - optional SBK_SHADER_SEED: initial_pipeline_cache.db seed (copied to app/shaders/ and app/bin/)
+#   - optional SBK_SHADER_SEED_SHA256: expected SHA-256 for SBK_SHADER_SEED
 #   - zero game data, discs, or saves
 #
 #   scripts/package_windows.sh   -> ../work/windows/sbk-windows-x86_64.zip
@@ -113,6 +115,17 @@ if [ -n "${SBK_PYTHON_TK_ZIP:-}" ]; then
   echo "== GUI launcher stub (SBK.exe)"
   "$CC" -std=c11 -O2 -municode -mwindows -Wall -Wextra -Werror -o "$STAGE/SBK.exe" "$ROOT/scripts/sbk_launcher_stub.c"
   [ -n "$STRIP" ] && [ -x "$STRIP" ] && "$STRIP" --strip-unneeded "$STAGE/SBK.exe"
+fi
+
+if [ -n "${SBK_SHADER_SEED:-}" ]; then
+  [ -f "$SBK_SHADER_SEED" ] || { echo "package_windows.sh: missing SBK_SHADER_SEED=$SBK_SHADER_SEED" >&2; exit 1; }
+  if [ -n "${SBK_SHADER_SEED_SHA256:-}" ]; then
+    echo "$SBK_SHADER_SEED_SHA256  $SBK_SHADER_SEED" | sha256sum -c --quiet || { echo "package_windows.sh: $SBK_SHADER_SEED SHA-256 mismatch" >&2; exit 1; }
+  fi
+  echo "== bundling shader pipeline seed ($SBK_SHADER_SEED)"
+  mkdir -p "$APP/shaders"
+  cp "$SBK_SHADER_SEED" "$APP/shaders/initial_pipeline_cache.db"
+  cp "$SBK_SHADER_SEED" "$APP/bin/initial_pipeline_cache.db"
 fi
 
 printf '@echo off\r\nrem SPDX-License-Identifier: GPL-3.0-only\r\nrem Start the Dragon Ball Z: Sagas, Budokai and Budokai 2 launcher.\r\ncall "%%~dp0app\\scripts\\launcher.cmd"\r\n' > "$STAGE/PLAY.cmd"
