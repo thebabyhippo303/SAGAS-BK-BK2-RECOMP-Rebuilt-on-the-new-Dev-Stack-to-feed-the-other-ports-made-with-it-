@@ -56,8 +56,7 @@ def _unwrap_root(base):
         subs = [p for p in cur.iterdir() if p.is_dir() and not p.name.startswith(".")]
         if any(p.name.lower() in TIER_DIRS for p in subs):
             return cur
-        files = [p for p in cur.iterdir() if p.is_file() and not p.name.startswith(".")]
-        if len(subs) == 1 and not files:
+        if len(subs) == 1:
             cur = subs[0]
             continue
         break
