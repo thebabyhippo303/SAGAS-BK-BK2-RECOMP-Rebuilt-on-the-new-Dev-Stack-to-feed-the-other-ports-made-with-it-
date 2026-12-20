@@ -26,6 +26,7 @@ import sbkdisc  # noqa: E402
 WINDOWS = os.name == "nt"
 LIB = ".dll" if WINDOWS else ".so"
 PLATFORM = "windows-x86_64" if WINDOWS else "linux-x86_64"
+TARGET_FPS = {"GZEE70": 30, "GD7E70": 60, "GZ3E70": 60}
 
 
 def work_dir():
@@ -143,6 +144,18 @@ def command(disc_arg=None, extra=()):
             idle = idle_file.read_text().strip()
     if idle and idle != "0":
         argv += ["--idle", idle]
+    if "--target-fps" not in extra and gid in TARGET_FPS:
+        argv += ["--target-fps", str(TARGET_FPS[gid])]
+    tex_pack = os.environ.get("SBK_TEX_PACK", "").strip()
+    if not tex_pack:
+        try:
+            import json
+            s = json.loads((work / "launcher-settings.json").read_text())
+            tex_pack = str((s.get("texture_packs") or {}).get(gid) or "").strip()
+        except (OSError, ValueError):
+            tex_pack = ""
+    if "--texture-pack" not in extra and tex_pack and Path(tex_pack).is_dir():
+        argv += ["--texture-pack", tex_pack]
     argv += ["--disc", disc, "--eop", str(eop), "--eop-dir", str(work / "eop"), "--save-dir", str(saves), *extra]
     return argv, None
 

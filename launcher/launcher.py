@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WORK = Path(os.environ.get("SBK_WORK") or ROOT.parent / "work")
 sys.path.insert(0, str(ROOT / "scripts"))
 import sbkdisc  # noqa: E402
+import sbkpack  # noqa: E402
 import run as sbkrun  # noqa: E402  (the host, renderer and core a game start uses, any system)
 
 WINDOWS = os.name == "nt"
@@ -37,7 +38,7 @@ REPO_URL = "https://github.com/thebabyhippo303/SAGAS-BK-BK2-RECOMP-Rebuilt-on-th
 # The three games, in the order the launcher shows them (sbkdisc.GAMES holds their titles and main.dol digests).
 GAME_IDS = ("GZEE70", "GD7E70", "GZ3E70")
 SHORT = {"GZEE70": "Sagas", "GD7E70": "Budokai", "GZ3E70": "Budokai 2"}
-DEFAULTS = {"game": "GZEE70", "discs": {}, "scale": 2, "pad_menu": "guide", "fullscreen": False, "vsync": False, "overlay": True, "volume": 100, "lan_host": ""}
+DEFAULTS = {"game": "GZEE70", "discs": {}, "texture_packs": {}, "scale": 2, "pad_menu": "guide", "fullscreen": False, "vsync": False, "overlay": True, "volume": 100, "lan_host": ""}
 SCALES = [(1, "1x  640 x 480 (original)"), (2, "2x  1280 x 960"), (3, "3x  1920 x 1440"),
           (4, "4x  2560 x 1920"), (5, "5x  3200 x 2400"), (6, "6x  3840 x 2880")]
 PAD_MENUS = [
@@ -114,6 +115,7 @@ def load_settings():
         if eop_pm:
             s["pad_menu"] = eop_pm
     s["discs"] = dict(s.get("discs") or {})
+    s["texture_packs"] = dict(s.get("texture_packs") or {})
     old = s.pop("disc", "")  # one disc per game now: an earlier launcher kept a single one
     for path in [old, *map(str, sorted([*(WORK / "disc").glob("*.iso"), *(WORK / "disc").glob("*.gcm")]))]:
         gid = disc_game(path)  # the discs setup.sh staged, as run.sh uses them
@@ -186,6 +188,20 @@ def renderer_name(lib):
 
 
 _disc_cache = {}
+_pack_cache = {}
+
+
+def check_texture_pack(gid, path):
+    if not path:
+        return True, "none (optional)"
+    p = Path(path)
+    if not p.is_dir():
+        return False, f"pack folder missing ({p.name})"
+    key = (gid, str(p), p.stat().st_mtime)
+    if key not in _pack_cache:
+        ok, _root, msg = sbkpack.check_dir(gid, p)
+        _pack_cache[key] = (ok, msg)
+    return _pack_cache[key]
 
 
 def stop_lines(log_text, rc):
@@ -236,12 +252,14 @@ def status(settings):
         game = (False, "not lifted yet (Set up)")
     else:
         game = (False, f"no core: no lift profile for {gid} yet; put its core in work/{gid}/core")
+    tex_ok, tex_msg = check_texture_pack(gid, (settings.get("texture_packs") or {}).get(gid, ""))
     return {
         "disc": (disc_ok, disc_msg),
         "renderer": (eop is not None, renderer_name(eop) if eop else "Eye of Providence not installed (Set up)"),
         "host": (host.is_file(), ("built" if host.parent.name == "build" else "included") if host.is_file()
                  else "not built (Set up)"),
         "game": game,
+        "textures": (tex_ok, tex_msg),
     }
 
 
@@ -392,7 +410,7 @@ def gui_main():
             card.pack_start(lab, False, False, 0)
             self.rows = {}
             grid = Gtk.Grid(column_spacing=12, row_spacing=6)
-            for i, (key, name) in enumerate((("disc", "Disc"), ("renderer", "Renderer"), ("host", "Host"), ("game", "Game"))):
+            for i, (key, name) in enumerate((("disc", "Disc"), ("renderer", "Renderer"), ("host", "Host"), ("game", "Game"), ("textures", "HD textures"))):
                 grid.attach(Gtk.Label(label=name, xalign=0), 0, i, 1, 1)
                 val = Gtk.Label(label="", xalign=0, wrap=True, max_width_chars=34)
                 grid.attach(val, 1, i, 1, 1)
@@ -405,6 +423,17 @@ def gui_main():
                 b.connect("clicked", cb)
                 btns.pack_start(b, False, False, 0)
             card.pack_start(btns, False, False, 4)
+            tex_btns = Gtk.Box(spacing=8)
+            self.tex_btn = Gtk.Button(label="HD textures…")
+            self.tex_btn.get_style_context().add_class("ghost")
+            self.tex_btn.set_tooltip_text("Link an existing Nimbus HD texture pack (.zip/.7z archive or extracted folder) for this game.")
+            self.tex_btn.connect("clicked", self.on_choose_textures)
+            tex_btns.pack_start(self.tex_btn, False, False, 0)
+            self.tex_clear_btn = Gtk.Button(label="Clear pack")
+            self.tex_clear_btn.get_style_context().add_class("ghost")
+            self.tex_clear_btn.connect("clicked", self.on_clear_textures)
+            tex_btns.pack_start(self.tex_clear_btn, False, False, 0)
+            card.pack_start(tex_btns, False, False, 0)
             more = Gtk.Box(spacing=8)
             for label, cb in (("Controls", self.on_controls), ("Saves folder", self.on_saves), ("About", self.on_about)):
                 b = Gtk.Button(label=label)
@@ -502,11 +531,22 @@ def gui_main():
             st = status(self.settings)
             for key, (ok, msg) in st.items():
                 lab = self.rows[key]
+                if key == "textures" and not (self.settings.get("texture_packs") or {}).get(self.settings["game"]):
+                    lab.set_text(msg)
+                    ctx = lab.get_style_context()
+                    ctx.remove_class("ok")
+                    ctx.remove_class("bad")
+                    ctx.add_class("sub")
+                    continue
                 lab.set_text(("✓ " if ok else "✗ ") + msg)
                 ctx = lab.get_style_context()
                 ctx.remove_class("ok")
                 ctx.remove_class("bad")
+                ctx.remove_class("sub")
                 ctx.add_class("ok" if ok else "bad")
+            has_tex = bool((self.settings.get("texture_packs") or {}).get(self.settings["game"]))
+            self.tex_btn.set_sensitive(self.proc is None)
+            self.tex_clear_btn.set_sensitive(self.proc is None and has_tex)
             self.play_btn.set_sensitive(all(ok for ok, _ in st.values()) and self.proc is None)
             self.local2_btn.set_sensitive(self.play_btn.get_sensitive())
             self.lan_join_btn.set_sensitive(self.play_btn.get_sensitive())
@@ -592,6 +632,63 @@ def gui_main():
                 self.refresh()
             self.run_logged("Unpacking the disc", [sys.executable, "-I", str(ROOT / "scripts/sbkdisc.py"), "import", path], done)
 
+        def on_choose_textures(self, _b):
+            gid = self.settings["game"]
+            pick = Gtk.Dialog(title=f"HD texture pack for {SHORT[gid]}", transient_for=self, modal=True)
+            pick.get_content_area().pack_start(
+                Gtk.Label(label=f"Choose an existing {SHORT[gid]} ({gid}) HD texture pack (.zip/.7z archive or extracted folder):",
+                          margin=14, wrap=True, max_width_chars=48), True, True, 0)
+            pick.add_button("Cancel", Gtk.ResponseType.CANCEL)
+            pick.add_button("Pack archive (.zip / .7z)…", 1)
+            pick.add_button("Extracted folder…", 2)
+            pick.show_all()
+            choice = pick.run()
+            pick.destroy()
+            if choice not in (1, 2):
+                return
+            action = Gtk.FileChooserAction.OPEN if choice == 1 else Gtk.FileChooserAction.SELECT_FOLDER
+            dlg = Gtk.FileChooserDialog(title=f"Choose {SHORT[gid]} HD texture pack", transient_for=self, action=action)
+            dlg.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Open", Gtk.ResponseType.OK)
+            if choice == 1:
+                f = Gtk.FileFilter()
+                f.set_name("Texture pack archive (zip, 7z)")
+                for pat in ("*.zip", "*.ZIP", "*.7z", "*.7Z"):
+                    f.add_pattern(pat)
+                dlg.add_filter(f)
+            path = dlg.get_filename() if dlg.run() == Gtk.ResponseType.OK else None
+            dlg.destroy()
+            if not path:
+                return
+            if choice == 2:
+                ok, root, msg = sbkpack.check_dir(gid, path)
+                if not ok:
+                    self.note(f"Texture pack refused: {msg}")
+                    return
+                self.settings.setdefault("texture_packs", {})[gid] = str(root)
+                save_settings(self.settings)
+                self.note(f"HD texture pack linked for {SHORT[gid]}: {msg}")
+                self.refresh()
+                return
+
+            def done(rc, out):
+                lines = [l.strip() for l in out.splitlines() if l.strip().startswith("/")]
+                if rc == 0 and lines:
+                    self.settings.setdefault("texture_packs", {})[gid] = lines[-1]
+                    save_settings(self.settings)
+                    self.note(f"HD texture pack unpacked and linked for {SHORT[gid]}.")
+                else:
+                    err = [l.strip() for l in out.splitlines() if "sbkpack:" in l]
+                    self.note(err[-1] if err else "That archive was not a valid texture pack for this game.")
+                self.refresh()
+            self.run_logged("Importing HD texture pack", [sys.executable, "-I", str(ROOT / "scripts/sbkpack.py"), "import", gid, path], done)
+
+        def on_clear_textures(self, _b):
+            gid = self.settings["game"]
+            self.settings.setdefault("texture_packs", {}).pop(gid, None)
+            save_settings(self.settings)
+            self.note(f"HD texture pack cleared for {SHORT[gid]}.")
+            self.refresh()
+
         def on_setup(self, _b):
             argv = [str(ROOT / "scripts/setup.sh")]
             if check_disc(self.disc())[0]:
@@ -620,6 +717,10 @@ def gui_main():
             log = open(self.log_path, "w")
             env = dict(os.environ, SBK_WORK=str(WORK))
             env.pop("NIMBUS_LOCAL_2P", None)
+            env.pop("SBK_TEX_PACK", None)
+            tex = (self.settings.get("texture_packs") or {}).get(self.settings["game"], "")
+            if tex:
+                env["SBK_TEX_PACK"] = tex
             if local2:
                 env["NIMBUS_LOCAL_2P"] = "both"  # one window, two players (Eye of Providence)
             argv = [str(ROOT / "scripts/run.sh"), self.disc()]

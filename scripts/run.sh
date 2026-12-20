@@ -80,7 +80,18 @@ if [ ! -f "$WORK/eop/user/performance.ini" ]; then
 fi
 REL_IMAGES=()
 [ -f "$GW/rel-images.txt" ] && while read -r spec; do REL_IMAGES+=(--rel-image "$spec"); done < "$GW/rel-images.txt"
+TARGET_FPS_ARGS=()
+case "$GAME" in
+  GZEE70) TARGET_FPS_ARGS=(--target-fps 30) ;;
+  GD7E70|GZ3E70) TARGET_FPS_ARGS=(--target-fps 60) ;;
+esac
+TEX_PACK="${SBK_TEX_PACK:-}"
+if [ -z "$TEX_PACK" ] && [ -f "$WORK/launcher-settings.json" ]; then
+  TEX_PACK="$(python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print((d.get("texture_packs") or {}).get(sys.argv[2], ""))' "$WORK/launcher-settings.json" "$GAME" 2>/dev/null || true)"
+fi
+TEX_ARGS=()
+[ -n "$TEX_PACK" ] && [ -d "$TEX_PACK" ] && TEX_ARGS=(--texture-pack "$TEX_PACK")
 mkdir -p "$WORK/saves/$GAME"
-exec "$HOST" --core "$CORE" "${REL_IMAGES[@]}" "${IDLE[@]}" \
+exec "$HOST" --core "$CORE" "${REL_IMAGES[@]}" "${IDLE[@]}" "${TARGET_FPS_ARGS[@]}" "${TEX_ARGS[@]}" \
   --disc "$DISC" --eop "$EOP_LIB" \
   --eop-dir "$WORK/eop" --save-dir "$WORK/saves/$GAME" "$@"
