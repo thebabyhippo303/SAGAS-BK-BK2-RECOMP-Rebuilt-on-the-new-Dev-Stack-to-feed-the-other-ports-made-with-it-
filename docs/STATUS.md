@@ -193,7 +193,24 @@
     (481.55 guest seconds, 480+ consecutive 24 MiB RAM hash checks, 0 desyncs). Quitting on Linux ended the RP5
     session cleanly with "The other player left."
 
+- Public Nimbus Lifter profiles (`lift/GZ3E70/`, `lift/GD7E70/`, pinned Nimbus Lifter `70c9e2c`), lifted and
+  compiled at `-O2` on Linux x86-64 and played through the launcher with Eye of Providence 0.1.7 in a fresh
+  isolated work folder (no supplied 2.4 cores):
+  - **Budokai 2 (`GZ3E70`):** 7,060 functions, 216 compilation units, 284 Direct GX sites (1 `gxbegin-lift`),
+    10 yield points (`GZ3E70.so` SHA-256 `b4a3afd4…0bcb8`). Launcher detected `lifted: one core (main.dol)`.
+    Booted past logos and intro movie (45.7 FPS during software movie decode on un-PGO'd `-O2` lifted C),
+    created save data on Memory Card Slot A ("Save data successfully created."), navigated Main Menu → Dueling →
+    1P vs COM → Goku vs Gohan on Island, and fought live with keyboard input at 59.9–60.0 FPS (`1280x960`,
+    183–192% max headroom, 44,706 fields, 2,493,603 typed draws, 0 FIFO bytes, 0 loud stops, clean quit from
+    Eye of Providence menu).
+  - **Budokai (`GD7E70`):** 5,285 functions, 185 compilation units, 276 Direct GX sites (1 `gxbegin-lift`),
+    10 yield points (`GD7E70.so` SHA-256 `21b62b4b…d2d70b`). Launcher detected `lifted: one core (main.dol)`.
+    Booted past logos, entered New Game → Story Episode 1 ("Mysterious Alien Attack!!", Goku vs Raditz),
+    confirmed each fighter's shadow at his feet and live combat input at 58.5–60.1 FPS (`1280x960`, 132–162%
+    max headroom, 21,597 fields, 591,819 typed draws, 0 FIFO bytes, 0 loud stops, clean quit from Eye of
+    Providence menu).
+
 ## Not done yet
 
 Cross-platform LAN proof with Windows (Windows ↔ Linux / Android); Windows and Android downloadable packages;
-lifting the cores with the Nimbus Lifter.
+Sagas (`GZEE70`) public Nimbus Lifter build/proof, plus Windows and Android public lifts.
