@@ -97,9 +97,19 @@ if [ -n "${SBK_PYTHON_TK_ZIP:-}" ]; then
     echo "$SBK_PYTHON_TK_SHA256  $SBK_PYTHON_TK_ZIP" | sha256sum -c --quiet || { echo "package_windows.sh: $SBK_PYTHON_TK_ZIP SHA-256 mismatch" >&2; exit 1; }
   fi
   echo "== bundled Python/Tk runtime"
-  mkdir -p "$APP/python"
-  unzip -q "$SBK_PYTHON_TK_ZIP" -d "$APP/python"
-  [ -f "$APP/python/pythonw.exe" ] || { echo "package_windows.sh: SBK_PYTHON_TK_ZIP missing pythonw.exe at root" >&2; exit 1; }
+  PY_TMP="$OUT/py-tmp"
+  rm -rf "$PY_TMP" && mkdir -p "$PY_TMP" "$APP/python"
+  unzip -q "$SBK_PYTHON_TK_ZIP" -d "$PY_TMP"
+  if [ -f "$PY_TMP/pythonw.exe" ]; then
+    cp -R "$PY_TMP"/. "$APP/python/"
+  elif [ -f "$PY_TMP/python/pythonw.exe" ]; then
+    cp -R "$PY_TMP/python"/. "$APP/python/"
+  else
+    rm -rf "$PY_TMP"
+    echo "package_windows.sh: SBK_PYTHON_TK_ZIP missing pythonw.exe (at root or under python/)" >&2
+    exit 1
+  fi
+  rm -rf "$PY_TMP"
   echo "== GUI launcher stub (SBK.exe)"
   "$CC" -std=c11 -O2 -municode -mwindows -Wall -Wextra -Werror -o "$STAGE/SBK.exe" "$ROOT/scripts/sbk_launcher_stub.c"
   [ -n "$STRIP" ] && [ -x "$STRIP" ] && "$STRIP" --strip-unneeded "$STAGE/SBK.exe"
