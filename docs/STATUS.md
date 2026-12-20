@@ -169,17 +169,31 @@
   OS-specific host/core executable bytes, while keeping the 60-field main-RAM hash check to catch any divergence.
   Host beacons now also send to directed IPv4 subnet broadcast addresses (`getifaddrs` on Linux/Android,
   `SIO_GET_INTERFACE_LIST` on Windows) alongside `255.255.255.255` and loopback.
-- Cross-platform LAN proof (Laptop Linux x86-64 ↔ Retroid Pocket 5 Android arm64, over Wi-Fi LAN, through both
-  launchers): Budokai 2 (`GZ3E70`) hosted from the Linux launcher (HOST ON LAN) and joined automatically by the
-  RP5 Android launcher (JOIN ON LAN, Eye of Providence 0.1.8, updated APK keeping discs/cores/saves intact). The
-  2 MiB memory card transferred from Linux to Android, Load Game loaded the save on both, Dueling → 1P vs 2P
-  opened Character Select where the RP5's physical D-pad RIGHT moved only the 2P cursor from Goku to Gohan on
-  both screens; both players confirmed (Goku vs Gohan on Island, 60.0 FPS at 100% speed, ~17–32 ms ping, delay 3
-  direct), RP5 2P punched and knocked 1P Goku ring-out, and both sides stayed bit-identical through 46,523 fields
-  (776.16 guest seconds, 720+ consecutive 24 MiB RAM hash checks, 0 desyncs). Quitting on Linux ended the RP5
-  session cleanly with "The other player left."
+- Cross-platform LAN proof — all three games (Laptop Linux x86-64 ↔ Retroid Pocket 5 Android arm64, over Wi-Fi
+  LAN, through both launchers, updated APK keeping discs/cores/saves intact):
+  - **Budokai 2 (`GZ3E70`, Linux host → Android joiner):** Linux clicked HOST ON LAN, RP5 tapped JOIN ON LAN
+    (auto-discovered over Wi-Fi). The 2 MiB memory card transferred from Linux to Android, Load Game loaded the
+    save on both, Dueling → 1P vs 2P opened Character Select where the RP5's physical D-pad RIGHT moved only the
+    2P cursor from Goku to Gohan on both screens; both confirmed into a live Island fight (60.0 FPS at 100% speed,
+    ~17–32 ms ping, delay 3 direct), RP5 2P punched and knocked 1P Goku ring-out, and both sides stayed
+    bit-identical through 46,523 fields (776.16 guest seconds, 720+ consecutive 24 MiB RAM hash checks, 0 desyncs).
+    Quitting on Linux ended the RP5 session cleanly with "The other player left."
+  - **Budokai (`GD7E70`, Linux host → Android joiner):** Linux HOST ON LAN, RP5 JOIN ON LAN (auto-discovered,
+    2 MiB card transferred). Load Game → Main Menu → Duel → 1P vs 2P: RP5's physical D-pad LEFT moved only the 2P
+    cursor from Krillin to Tien on both screens; both confirmed into a live Grassland fight (60.0 FPS at 100%
+    speed, ~16–19 ms ping, delay 3 direct), both fighters closed in and exchanged live input, staying bit-identical
+    through 76,900 fields (1,282.95 guest seconds, 1,260+ consecutive 24 MiB RAM hash checks, 0 desyncs). Quitting
+    on Linux ended the RP5 session cleanly with "The other player left."
+  - **Sagas (`GZEE70`, reverse direction: Android host → Linux joiner):** RP5 tapped HOST ON LAN, Linux clicked
+    JOIN ON LAN (auto-discovered over Wi-Fi, proving Android subnet broadcasts reach Linux and Android's 2 MiB card
+    transfers cleanly to Linux). RP5 (Player 1) drove Main Menu → Play Sagas → Normal → Two Players → The Arrival;
+    at "Player 2 Press START to Enter", Linux pressed Start (`Return`) and Piccolo lit up green on both screens.
+    In The Arrival (30.0 FPS at 100% speed, ~16–32 ms ping, delay 3 direct), Linux Player 2 ran Piccolo across the
+    field with cape billowing while Goku stood on both screens, staying bit-identical through 28,864 fields
+    (481.55 guest seconds, 480+ consecutive 24 MiB RAM hash checks, 0 desyncs). Quitting on Linux ended the RP5
+    session cleanly with "The other player left."
 
 ## Not done yet
 
-Cross-platform LAN runs for Budokai and Sagas (Linux ↔ Android) and Windows ↔ Linux/Android; Windows and Android
-downloadable packages; lifting the cores with the Nimbus Lifter.
+Cross-platform LAN proof with Windows (Windows ↔ Linux / Android); Windows and Android downloadable packages;
+lifting the cores with the Nimbus Lifter.
