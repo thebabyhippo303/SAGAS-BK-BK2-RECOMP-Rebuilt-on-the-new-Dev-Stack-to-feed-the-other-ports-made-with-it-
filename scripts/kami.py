@@ -15,7 +15,7 @@ import urllib.request
 import zipfile
 
 KAMI_COMMIT = "1cdc1988f3819fba835fb4d0f7f875286ae25253"
-KAMI_SHA256 = "402955cf64eab98250414cf982352926546982780695e57568ffc58a63397923"
+KAMI_SHA256 = "02c49dd05031cfdd6e4d73da509a31e583b58fc314751a2be307ae6a06373242"
 URL = f"https://codeload.github.com/thebabyhippo303/Kami-No-Shinden/zip/{KAMI_COMMIT}"
 
 
