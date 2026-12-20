@@ -7,6 +7,10 @@ https://nimbusrecomp.org/hybrid-core-architecture/#p=0
 
 https://nimbusrecomp.org/gamecube-handbook/#p=0
 
+This shows how to build a port across three platforms with cross play.
+Cross play requires determinism across cores especially in floating point math.
+We will have plain core recipes with determinism for all three platforms (they will lack training replays etc)
+
 A native port of three GameCube games, **Dragon Ball Z: Sagas** (`GZEE70`),
 **Dragon Ball Z: Budokai** (`GD7E70`) and **Dragon Ball Z: Budokai 2**
 (`GZ3E70`), rebuilt on the public stack the other ports use: one GPL-3.0 host,
