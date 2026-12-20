@@ -2,9 +2,11 @@
 """The launcher window with Tk, for systems without GTK (Windows): the same picker, buttons and settings as the GTK
 window in launcher.py, which supplies everything that is not drawing (settings, status, the renderer's files)."""
 import os
+import queue
 import socket
 import subprocess
 import sys
+import threading
 import time
 import tkinter as tk
 from pathlib import Path
@@ -91,9 +93,11 @@ def main(L):
     btns = ttk.Frame(setup, style="Card.TFrame")
     btns.pack(anchor="w", pady=4)
     ttk.Button(btns, text="Choose disc…", style="Ghost.TButton", command=lambda: on_choose()).pack(side="left")
+    setup_btn = ttk.Button(btns, text="Set up…", style="Ghost.TButton", command=lambda: on_setup())
+    setup_btn.pack(side="left", padx=(8, 0))
     more = ttk.Frame(setup, style="Card.TFrame")
     more.pack(side="bottom", anchor="w")
-    for label, cb in (("Controls", lambda: on_controls()), ("Saves folder", lambda: on_saves())):
+    for label, cb in (("Controls", lambda: on_controls()), ("Saves folder", lambda: on_saves()), ("About", lambda: on_about())):
         ttk.Button(more, text=label, style="Ghost.TButton", command=cb).pack(side="left", padx=(0, 8))
 
     # --- settings card
@@ -157,6 +161,7 @@ def main(L):
         for k, (ok, msg) in st.items():
             rows[k].configure(text=("✓ " if ok else "✗ ") + msg, fg=GOOD if ok else BAD)
         idle = state["proc"] is None
+        setup_btn.state(["!disabled"] if idle else ["disabled"])
         ready = all(ok for ok, _ in st.values()) and idle
         for b in (play_btn, local2_btn, lan_join_btn):
             b.state(["!disabled"] if ready else ["disabled"])
@@ -287,8 +292,104 @@ def main(L):
             pad_menu.set(next((t for k, t in pm_items if k == pm), pm_items[0][1]))
         refresh()
 
+    def console_python():
+        exe = Path(sys.executable)
+        if exe.name.lower() == "pythonw.exe" and exe.with_name("python.exe").is_file():
+            return str(exe.with_name("python.exe"))
+        if exe.name.lower() == "pyw.exe" and exe.with_name("py.exe").is_file():
+            return str(exe.with_name("py.exe"))
+        return str(exe)
+
+    def run_logged(title, argv, done):
+        dlg = tk.Toplevel(root)
+        dlg.title(title)
+        dlg.configure(bg=BG)
+        dlg.geometry("720x420")
+        dlg.transient(root)
+        dlg.grab_set()
+        frame = ttk.Frame(dlg, style="Card.TFrame", padding=12)
+        frame.pack(fill="both", expand=True, padx=12, pady=(12, 6))
+        txt = tk.Text(frame, bg=BG, fg=TEXT, insertbackground=TEXT, relief="flat", wrap="word", font=("Consolas", 9))
+        sb = ttk.Scrollbar(frame, orient="vertical", command=txt.yview)
+        txt.configure(yscrollcommand=sb.set, state="disabled")
+        sb.pack(side="right", fill="y")
+        txt.pack(side="left", fill="both", expand=True)
+        bar = ttk.Frame(dlg)
+        bar.pack(fill="x", padx=12, pady=(0, 12))
+        close_btn = ttk.Button(bar, text="Close", style="Ghost.TButton", command=dlg.destroy)
+        close_btn.pack(side="right")
+        close_btn.state(["disabled"])
+        dlg.protocol("WM_DELETE_WINDOW", lambda: ("!disabled" in close_btn.state()) and dlg.destroy())
+
+        q = queue.Queue()
+        flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+        env = dict(os.environ, SBK_WORK=str(L.WORK), SBK_PYTHON=console_python(), PYTHONUNBUFFERED="1")
+
+        def worker():
+            out = []
+            try:
+                p = subprocess.Popen(argv, cwd=L.ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                     text=True, errors="replace", env=env, creationflags=flags)
+                for line in p.stdout:
+                    out.append(line)
+                    q.put(("line", line))
+                rc = p.wait()
+            except OSError as e:
+                msg = f"{e}\n"
+                out.append(msg)
+                q.put(("line", msg))
+                rc = 1
+            q.put(("done", (rc, "".join(out))))
+
+        def pump():
+            while True:
+                try:
+                    kind, payload = q.get_nowait()
+                except queue.Empty:
+                    break
+                if kind == "line":
+                    txt.configure(state="normal")
+                    txt.insert("end", payload)
+                    txt.see("end")
+                    txt.configure(state="disabled")
+                else:
+                    rc, full = payload
+                    txt.configure(state="normal")
+                    txt.insert("end", f"\n{'finished' if rc == 0 else f'failed (exit {rc})'}\n")
+                    txt.see("end")
+                    txt.configure(state="disabled")
+                    close_btn.state(["!disabled"])
+                    done(rc, full)
+                    return
+            if dlg.winfo_exists():
+                dlg.after(80, pump)
+
+        threading.Thread(target=worker, daemon=True).start()
+        dlg.after(80, pump)
+
+    def on_setup():
+        if os.name == "nt":
+            argv = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(L.ROOT / "scripts" / "setup.ps1")]
+        else:
+            argv = [str(L.ROOT / "scripts" / "setup.sh")]
+        if L.check_disc(disc())[0]:
+            argv.append(disc())
+
+        def done(rc, _out):
+            note.configure(text="Set up finished." if rc == 0 else "Set up stopped; the log shows why.")
+            refresh()
+        run_logged("Setting up", argv, done)
+
     def on_controls():
         messagebox.showinfo("Controls", "\n".join(f"{k}:  {v}" for k, v in L.CONTROLS[1:]) + "\n\n" + L.LAUNCH_TIP)
+
+    def on_about():
+        messagebox.showinfo("About",
+                            "Dragon Ball Z: Sagas, Budokai and Budokai 2 — native port\n\n"
+                            "A static recompilation of the GameCube games (GZEE70, GD7E70, GZ3E70) with the "
+                            "Nimbus Lifter (70c9e2c), drawn by Eye of Providence.\n\n"
+                            "No game code or assets are included: you supply your own disc.\n"
+                            f"License: GPL-3.0-only\n{L.REPO_URL}")
 
     def on_saves():
         saves = L.WORK / "saves" / settings["game"]

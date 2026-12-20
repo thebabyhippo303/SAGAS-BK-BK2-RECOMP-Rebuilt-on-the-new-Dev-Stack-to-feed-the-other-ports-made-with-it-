@@ -155,9 +155,10 @@ def core_symbols_ok(core):
 
 
 def find_core(gid):
-    """(core, kind) for a game, as run.sh picks it: a core you supplied, else a Nimbus Lifter lift."""
+    """(core, kind) for a game, as run.sh / run.py picks it: a core you supplied, else a Nimbus Lifter lift."""
+    pat = "*.dll" if WINDOWS else "*.so"
     for kind, d in (("supplied", WORK / gid / "core"), ("lift", WORK / gid / "ppc" / "native")):
-        cores = sorted(d.glob("*.dll" if WINDOWS and kind == "supplied" else "*.so"))
+        cores = sorted(d.glob(pat))
         if cores:
             return (cores[0], kind) if core_symbols_ok(cores[0]) else (None, "stale")
     return None, None
@@ -172,10 +173,11 @@ def lift_optimization(gid):
 
 
 def renderer_name(lib):
+    where = "included" if ROOT in lib.parents else "release"
     for part in lib.parts:
         for plat in ("-linux-x86_64", "-windows-x86_64"):
             if part.startswith("eye-of-providence-") and part.endswith(plat):
-                return f"Eye of Providence {part[len('eye-of-providence-'):-len(plat)]} (release)"
+                return f"Eye of Providence {part[len('eye-of-providence-'):-len(plat)]} ({where})"
     return f"Eye of Providence (local build: {lib.parents[5].name if len(lib.parents) > 5 else lib.parent})"
 
 
@@ -213,7 +215,7 @@ def status(settings):
     disc_ok, disc_msg = check_disc(disc)
     if disc_ok and disc_game(disc) != gid:
         disc_ok, disc_msg = False, f"that disc is {disc_game(disc)}, not {SHORT[gid]} ({gid})"
-    host = sbkrun.host_program() or ROOT / "build" / "sbk-gc"
+    host = sbkrun.host_program() or ROOT / "build" / ("sbk-gc.exe" if WINDOWS else "sbk-gc")
     (core, kind), eop = find_core(gid), find_eop()
     opt = lift_optimization(gid)
     if core and kind == "supplied":

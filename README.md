@@ -48,19 +48,29 @@ core you lift yourself gets them.
 
 ## Windows
 
-On Windows 10 or 11 (x64), with [Python 3](https://www.python.org/downloads/windows/) installed for the launcher:
+On Windows 10 or 11 (x64), with [Python 3](https://www.python.org/downloads/windows/) (with Tcl/Tk) and
+[Git](https://git-scm.com/download/win) installed:
+
+- **Downloadable package (`../work/windows/sbk-windows-x86_64.zip`, built by `scripts/package_windows.sh` or
+  `scripts\package_windows.ps1`):** holds the prebuilt host (`app\bin\sbk-gc.exe`), the pinned Eye of Providence
+  0.1.7 Windows x64 release, the full GPL-3.0 host source, the launcher and the Nimbus Lifter profiles, with zero
+  game code, discs, cores or saves. Extract the zip, run `PLAY.cmd`, choose a game and its disc with **Choose disc…**,
+  and click **Set up…** to lift and compile its `.dll` core into `work\<game id>\ppc\native\<game id>.dll` with the
+  pinned Nimbus Lifter (`70c9e2c`) and [LLVM-MinGW](https://github.com/mstorsjo/llvm-mingw) (or place a prebuilt `.dll`
+  core in `work\<game id>\core\`), then **PLAY**.
+- **From a git checkout:**
 
 ```
 powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
 ```
 
 It downloads the pinned [LLVM-MinGW](https://github.com/mstorsjo/llvm-mingw) compiler and builds the host with it,
-downloads the Eye of Providence Windows release, and checks every download against its pinned SHA-256. Put each
-game's Windows core (`.dll`) in `..\work\<game id>\core\` (for the Nimbus 2.4 cores: the released relinks; the
-original `c19wr1` DLLs export a missing function at an address outside themselves, and the host refuses them by name),
-then start `scripts\launcher.cmd`: choose the game and
-its disc, then PLAY. The launcher on Windows is the same window as on Linux; it needs no GTK. A GPU driver with
-Vulkan is required.
+downloads the Eye of Providence Windows release, and checks every download against its pinned SHA-256 (pass a disc
+path to `scripts\setup.ps1` or `scripts\make_core.ps1` to lift its `.dll` core right away, or click **Set up…** inside
+`scripts\launcher.cmd`). If using Nimbus 2.4 cores instead of lifting locally, put the released relink `.dll` in
+`..\work\<game id>\core\` (the original `c19wr1` DLLs export a missing function at an address outside themselves, and
+the host refuses them by name). The launcher on Windows is the same window as on Linux; it needs no GTK. A GPU driver
+with Vulkan is required.
 
 ## Android
 

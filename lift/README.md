@@ -3,8 +3,10 @@
 One folder per game (`GZEE70/`, `GD7E70/`, `GZ3E70/`) holds its `lift-profile.json` and Direct GX
 descriptor (`dgx.json`) for the public [Nimbus Lifter](https://github.com/thebabyhippo303/Nimbus-Lifter).
 Run `scripts/make_core.sh /path/to/game.iso` to lift and compile a game's Linux x86-64 core into
-`../work/<game id>/ppc`, or `ANDROID_NDK=/path/to/android-ndk-r29 android/make_core.sh /path/to/game.iso`
-to cross-compile the Android arm64 core into `../work/<game id>/android-core/<game id>.so`.
+`../work/<game id>/ppc`, `scripts\make_core.ps1 C:\path\to\game.iso` (or click **Set up…** in the
+Windows launcher) to lift and compile its Windows x64 `.dll` core into `../work/<game id>/ppc`, or
+`ANDROID_NDK=/path/to/android-ndk-r29 android/make_core.sh /path/to/game.iso` to cross-compile the
+Android arm64 core into `../work/<game id>/android-core/<game id>.so`.
 
 - `GZEE70/` (Dragon Ball Z: Sagas) — present and verified with Nimbus Lifter `70c9e2c`.
 - `GD7E70/` (Dragon Ball Z: Budokai) — present and verified with Nimbus Lifter `70c9e2c`.

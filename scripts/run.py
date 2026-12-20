@@ -7,7 +7,7 @@
 The disc is checked (GZEE70, GD7E70 or GZ3E70, main.dol digest); an archive is unpacked once into ../work/disc.
 Without a disc argument the staged disc in ../work/disc is used. The game is the disc's: each game keeps its own
 core and saves under ../work/<game id>. The core is the first of ../work/<id>/core/*.so|*.dll (a core you supply) and
-../work/<id>/ppc/native/*.so (a Nimbus Lifter lift). The memory card goes to ../work/saves/<id>, the renderer's
+../work/<id>/ppc/native/*.so|*.dll (a Nimbus Lifter lift). The memory card goes to ../work/saves/<id>, the renderer's
 settings and caches to ../work/eop.
 
 Environment: SBK_WORK, SBK_CORE (main core), EOP_LIB (renderer library), SBK_HOST (the host program), SBK_IDLE.
@@ -41,13 +41,14 @@ def host_program():
 
 
 def renderer_library(work):
-    """The newest downloaded Eye of Providence release for this system, else a local build."""
+    """The newest downloaded or included Eye of Providence release for this system, else a local build."""
     if os.environ.get("EOP_LIB"):
         return Path(os.environ["EOP_LIB"])
     name = "libsagas_live_graphics" + LIB
     sub = "bin" if WINDOWS else "lib"
-    releases = sorted(work.glob(f"eye-of-providence-*-{PLATFORM}/{sub}/{name}"),
-                      key=lambda p: [int(n) for n in re.findall(r"\d+", p.parents[1].name)], reverse=True)
+    found = [*work.glob(f"eye-of-providence-*-{PLATFORM}/{sub}/{name}"),
+             *ROOT.glob(f"eye-of-providence-*-{PLATFORM}/{sub}/{name}")]
+    releases = sorted(found, key=lambda p: [int(n) for n in re.findall(r"\d+", p.parents[1].name)], reverse=True)
     local = [work / "eye-of-providence/build/renderer/base/native/sagas" / name]
     return next((p for p in [*releases, *local] if p.is_file()), None)
 
@@ -55,8 +56,8 @@ def renderer_library(work):
 def game_core(work, gid):
     if os.environ.get("SBK_CORE"):
         return Path(os.environ["SBK_CORE"])
-    for d, pattern in ((work / gid / "core", "*" + LIB), (work / gid / "ppc" / "native", "*.so")):
-        cores = sorted(d.glob(pattern))
+    for d in (work / gid / "core", work / gid / "ppc" / "native"):
+        cores = sorted(d.glob("*" + LIB))
         if cores:
             return cores[0]
     return None
@@ -81,8 +82,8 @@ def command(disc_arg=None, extra=()):
         return None, "the host is not built (scripts/setup.sh, or bin/ of the Windows package)"
     core = game_core(work, gid)
     if not core:
-        return None, (f"no core for {gid}: put the core you have in {work / gid / 'core'}"
-                      + ("" if WINDOWS else " or run scripts/make_core.sh"))
+        how = "scripts\\make_core.ps1" if WINDOWS else "scripts/make_core.sh"
+        return None, f"no core for {gid}: put the core you have in {work / gid / 'core'} or run {how}"
     eop = renderer_library(work)
     if not eop:
         return None, "Eye of Providence is required: run the setup, or set EOP_LIB"

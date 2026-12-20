@@ -290,7 +290,42 @@
     PGO+BOLT+fastmem core), START brought up "1P PAUSE" (30,900 fields, 1,178,421 typed draws, 0 FIFO bytes,
     0 loud stops, clean quit).
 
+- Windows x64 public Nimbus Lifter cores (`scripts/make_core.ps1` / `scripts/make_core.py`, pinned Nimbus Lifter
+  `70c9e2c` + LLVM-MinGW `20261215`, `-O2`) and downloadable Windows x64 package (`scripts/package_windows.ps1` /
+  `scripts/package_windows.sh` → `../work/windows/sbk-windows-x86_64.zip`, `20.7 MiB` / `21,679,377` bytes, SHA-256
+  `37ebd58a…e503`, bundling `app\bin\sbk-gc.exe`, pinned Eye of Providence `0.1.7`, full GPL-3.0 host source,
+  launcher, lift profiles and `PLAY.cmd`, with zero game data, discs, cores or saves). On Windows PE/COFF + UCRT,
+  `scripts/make_core.py` compiles one extra shim object outside `ppc/source/` (keeping `SOURCE-SHA256SUMS`
+  unchanged) providing strong definitions for `nimbus_hand_gx.h`'s COFF weak externals (so all translation units
+  share and export the Direct GX symbols) and an IEEE-754 bit-exact `roundeven(double)` matching glibc on baseline
+  SSE2 x86-64. The Windows launcher (`launcher/launcher_tk.py`, `launcher/launcher.py`, `scripts/run.py`) now also
+  provides **Set up…** and **About** buttons and detects both `../work/<id>/ppc/native/*.dll` and included package
+  binaries. Played on Windows 11 x64 (Ryzen 7 5700X3D, RTX 5070, Eye of Providence 0.1.7) with zero supplied 2.4
+  cores:
+  - **Budokai (`GD7E70`, git-checkout launcher):** 185 compilation units, 106.5 MiB (`GD7E70.dll` SHA-256
+    `d02a99a6…7643`, `SOURCE-SHA256SUMS` `21c0937b…bf82`). Launcher reported `lifted: one core (main.dol)`. Booted
+    past logos, created a fresh Slot A save in New Game ("Save file successfully created"), entered Story Episode 1
+    ("Mysterious Alien Attack!!", Goku vs Raditz), confirmed character shadows at both fighters' feet, `2 HIT!`
+    combo and "1P PAUSE" at 59.9–60.1 FPS (`1280x960`, 100% speed, 124–143% max headroom, 61,932 fields,
+    1,018,445 typed draws, 0 FIFO bytes, 0 loud stops, clean close).
+  - **Extracted downloadable Windows package (`sbk-windows-x86_64.zip`):** extracted into a clean folder; before
+    choosing discs, `--check` and the launcher window showed `Renderer: ✓ Eye of Providence 0.1.7 (included)`,
+    `Host: ✓ included`, `Disc: ✗ no disc chosen`, `Game: ✗ not lifted yet (Set up)`. Then with the freshly lifted
+    public `.dll` cores in the package's `work\` folder and discs chosen via **Choose disc…**:
+  - **Sagas (`GZEE70`, extracted Windows package):** 317 compilation units, 186.9 MiB (`GZEE70.dll` SHA-256
+    `1fc7ae88…2c9a`, `SOURCE-SHA256SUMS` `eee608ed…f24e5`). Booted through `PLAY` (`Host: ✓ included`,
+    `Renderer: ✓ Eye of Providence 0.1.7 (included)`, `Game: ✓ lifted: one core (main.dol)`) past logos through
+    Main Menu → Play Sagas → Memory Card Slot A → Normal → Goku: The Arrival, dismissed the mission objective card
+    and ran Goku up the hill toward the Z-Coin rock at 30.0–31.0 FPS (`1280x960`, 100% speed, 188–196% max
+    headroom, 17,256 fields, 136,699 typed draws, 0 FIFO bytes, 0 loud stops, clean close returning `"Game closed."`
+    in the package launcher).
+  - **Budokai 2 (`GZ3E70`, extracted Windows package):** 216 compilation units, 112.2 MiB (`GZ3E70.dll` SHA-256
+    `0554701a…8913`, `SOURCE-SHA256SUMS` `d5d909c2…ab9c7`). Booted through `PLAY` past logos and opening movie
+    (48.7–51.1 FPS during software movie decode on un-PGO'd `-O2` portable lifted C), created fresh Slot A save
+    data in New Game ("Save data successfully created."), navigated Main Menu → Dueling → 1P vs COM → Goku vs Gohan
+    on Island, and landed a `-110` combo + "1P PAUSE" at 60.0–61.4 FPS (`1280x960`, 100% speed, 150–163% max
+    headroom, 35,765 fields, 2,043,605 typed draws, 0 FIFO bytes, 0 loud stops, clean close).
+
 ## Not done yet
 
-Windows downloadable package; Windows public Nimbus Lifter builds; publishing downloadable release artefacts
-(Windows zip and signed Android APK).
+Publishing downloadable release artefacts (`sbk-windows-x86_64.zip` and signed `sbk.apk`).
