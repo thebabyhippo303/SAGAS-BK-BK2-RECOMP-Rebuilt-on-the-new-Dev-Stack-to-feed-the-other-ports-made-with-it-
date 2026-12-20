@@ -72,7 +72,7 @@ register, instruction, or DSP command is a loud stop that names itself.
 | **Dragon Ball Z: Budokai** | `GD7E70` | 5,285 | 276 | ✅ 60 FPS | ✅ 60 FPS | ✅ Playable* | ✅ Linux ↔ Android, Windows ↔ Android, Linux ↔ Windows |
 | **Dragon Ball Z: Budokai 2** | `GZ3E70` | 7,060 | 284 | ✅ 60 FPS | ✅ 60 FPS | ✅ Playable* | ✅ Linux ↔ Android, Windows ↔ Android |
 
-*\*Un-PGO'd portable `-O2` arm64 cores run ~51 FPS in Budokai 2 and ~39–47 FPS in Budokai on Snapdragon 865; prebuilt Nimbus 2.4 PGO+BOLT+fastmem arm64 cores run full 60 FPS on the same host.*
+*\*Un-PGO'd portable `-O2` arm64 cores run ~51 FPS in Budokai 2 and ~39–47 FPS in Budokai on Snapdragon 865; prebuilt Nimbus 2.4 PGO+BOLT+fastmem arm64 cores run full 60 FPS on the same host.* https://github.com/thebabyhippo303/nimbus-recompilation-project 
 
 ---
 
