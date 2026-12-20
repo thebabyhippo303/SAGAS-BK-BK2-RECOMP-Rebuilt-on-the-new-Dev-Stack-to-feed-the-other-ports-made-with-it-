@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Cross-build the downloadable Windows x64 package (../work/windows/sbk-windows-x86_64.zip) on Linux:
 #   - prebuilt shared host (app/bin/kami-gc.exe, cross-built with pinned LLVM-MinGW 20261215) plus verified GPL-3.0 Kami-No-Shinden source
-#   - pinned Eye of Providence 0.1.9 Windows x64 release (app/eye-of-providence-0.1.9-windows-x86_64/, SHA-256 checked)
+#   - pinned Eye of Providence 0.1.10 Windows x64 release (app/eye-of-providence-0.1.10-windows-x86_64/, SHA-256 checked)
 #   - launcher, lift profiles (70c9e2c), setup/lift scripts, PLAY.cmd, and empty work/ folder
 #   - optional SBK_BUNDLED_CORES_DIR: bundle verified 2.4 Windows DLLs into app/cores/<GID>/ for all-in-one release packaging
 #   - optional SBK_PYTHON_TK_ZIP: bundle a portable CPython/Tk runtime into app/python/ and compile SBK.exe GUI stub
@@ -41,10 +41,10 @@ if [ -z "$CC" ] || [ -z "$CXX" ]; then
   fi
 fi
 
-EOP_VERSION=0.1.9
+EOP_VERSION=0.1.10
 EOP_NAME="eye-of-providence-$EOP_VERSION-windows-x86_64"
 EOP_ZIP="$WORK/$EOP_NAME.zip"
-EOP_SHA256=533dfad07de17bb58196349ac4fbe1be6679ca0eefb6f4de80d03aa25b5e0e7a
+EOP_SHA256=2c49c7a6dc142779c239f0bd98589592f35c357aefe9a222de9190eaf476d413
 if [ ! -f "$WORK/$EOP_NAME/bin/libsagas_live_graphics.dll" ]; then
   echo "== Eye of Providence $EOP_VERSION for Windows x64"
   [ -f "$EOP_ZIP" ] || curl -fL --retry 3 -o "$EOP_ZIP" \

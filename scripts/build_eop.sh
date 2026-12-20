@@ -3,19 +3,19 @@
 # Get Eye of Providence, the required renderer
 # (https://github.com/thebabyhippo303/eye-of-providence, GPL-3.0).
 #
-# Default: download the v0.1.9 Linux release and check it against the pinned
-# SHA-256 below -> ../work/eye-of-providence-0.1.9-linux-x86_64/lib/libsagas_live_graphics.so
-# EOP_FROM_SOURCE=1: clone and build tag v0.1.9 instead (its BUILD.md quotes
+# Default: download the v0.1.10 Linux release and check it against the pinned
+# SHA-256 below -> ../work/eye-of-providence-0.1.10-linux-x86_64/lib/libsagas_live_graphics.so
+# EOP_FROM_SOURCE=1: clone and build tag v0.1.10 instead (its BUILD.md quotes
 # about half an hour on a laptop) -> ../work/eye-of-providence/build/...
 # EOP_DIR=CHECKOUT: use an existing, already built checkout, read-only:
 # nothing is fetched or built in it.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="${SBK_WORK:-$(dirname "$ROOT")/work}"
-EOP_VERSION=0.1.9
-EOP_TAG_COMMIT=5d5b6e658bff581683f3ff6d84fc1ea1acde0f1d
+EOP_VERSION=0.1.10
+EOP_TAG_COMMIT=7e735182c019f9a52ecd53bd327e78890d5846be
 EOP_TARBALL=eye-of-providence-$EOP_VERSION-linux-x86_64.tar.gz
-EOP_TARBALL_SHA256=5aa7bbd2c5fb91f63a5400ce62a4d6e3011e4bcdbcf712a8e3ff8e7f1fe056bc
+EOP_TARBALL_SHA256=540e4b6a6222e9f1dc4cb166a9c021a085fbbd6860eb6a4c30176a00f3b7e999
 SO=libsagas_live_graphics.so
 
 if [ -n "${EOP_DIR:-}" ]; then

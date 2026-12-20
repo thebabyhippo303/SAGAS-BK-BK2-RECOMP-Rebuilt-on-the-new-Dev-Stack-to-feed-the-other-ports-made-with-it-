@@ -3,7 +3,7 @@
 # Build a single-file all-in-one Linux x86-64 executable (.run) for
 # Dragon Ball Z: Sagas, Budokai and Budokai 2:
 #   - prebuilt shared Kami-No-Shinden host (bin/kami-gc) + verified GPL-3.0 source
-#   - pinned Eye of Providence 0.1.9 Linux x86-64 runtime + notices/licenses
+#   - pinned Eye of Providence 0.1.10 Linux x86-64 runtime + notices/licenses
 #   - GTK 3 / Tk graphical launcher, CLI runner, lift profiles, and scripts
 #   - optional --cores-dir DIR (or SBK_LINUX_CORES_DIR) or --from-nimbus-run PATH:
 #     bundles verified 2.4 Linux x86-64 cores (v3 + portable base) into cores/<GID>/
@@ -35,10 +35,10 @@ done
 OUT="${OUT:-$WORK/linux/sbk-linux-x86_64.run}"
 mkdir -p "$(dirname "$OUT")" "$STAGE_BASE"
 
-EOP_VERSION=0.1.9
+EOP_VERSION=0.1.10
 EOP_NAME="eye-of-providence-$EOP_VERSION-linux-x86_64"
 EOP_TAR="$WORK/$EOP_NAME.tar.gz"
-EOP_SHA256=5aa7bbd2c5fb91f63a5400ce62a4d6e3011e4bcdbcf712a8e3ff8e7f1fe056bc
+EOP_SHA256=540e4b6a6222e9f1dc4cb166a9c021a085fbbd6860eb6a4c30176a00f3b7e999
 
 if [ ! -f "$WORK/$EOP_NAME/lib/libsagas_live_graphics.so" ]; then
   if [ -n "${SBK_EOP_TAR:-}" ] && [ -f "$SBK_EOP_TAR" ]; then

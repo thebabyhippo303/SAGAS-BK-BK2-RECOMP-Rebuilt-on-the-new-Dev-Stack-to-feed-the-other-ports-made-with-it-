@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Build the downloadable Windows x64 package (..\work\windows\sbk-windows-x86_64.zip):
 #   - prebuilt host (app\bin\kami-gc.exe, built with pinned LLVM-MinGW 20261215) plus verified GPL-3.0 Kami-No-Shinden source
-#   - pinned Eye of Providence 0.1.9 Windows x64 release (app\eye-of-providence-0.1.9-windows-x86_64\, SHA-256 checked)
+#   - pinned Eye of Providence 0.1.10 Windows x64 release (app\eye-of-providence-0.1.10-windows-x86_64\, SHA-256 checked)
 #   - launcher, lift profiles (70c9e2c), setup/lift scripts, PLAY.cmd, and empty work\ folder
 #   - optional SBK_BUNDLED_CORES_DIR: bundle verified 2.4 Windows DLLs into app\cores\<GID>\
 #   - zero game data, discs, or saves
@@ -19,7 +19,7 @@ if ($LASTEXITCODE) { throw 'package_windows: setup.ps1 failed' }
 $HostExe = Join-Path $Root 'build\kami-gc.exe'
 if (-not (Test-Path $HostExe)) { throw "package_windows: missing built host $HostExe" }
 
-$EopVersion = '0.1.9'
+$EopVersion = '0.1.10'
 $EopName = "eye-of-providence-$EopVersion-windows-x86_64"
 $EopDir = Join-Path $Work $EopName
 if (-not (Test-Path (Join-Path $EopDir 'bin\libsagas_live_graphics.dll'))) {

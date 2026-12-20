@@ -32,7 +32,7 @@ if [ "$BUNDLED_HOST" = 0 ]; then
   fi
 fi
 
-echo "== Eye of Providence 0.1.9 (renderer)"
+echo "== Eye of Providence 0.1.10 (renderer)"
 if [ "$BUNDLED_EOP" = 1 ]; then
   echo "setup: using included Eye of Providence"
 elif [ -n "${EOP_LIB:-}" ] && [ -f "$EOP_LIB" ]; then

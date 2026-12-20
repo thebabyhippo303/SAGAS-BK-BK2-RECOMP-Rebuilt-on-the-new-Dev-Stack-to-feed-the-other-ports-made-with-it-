@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # One-time setup on Windows x64: download the pinned LLVM-MinGW compiler and build the shared
 # Kami-No-Shinden host with it (unless bin\kami-gc.exe is already included), download Eye of
-# Providence 0.1.9 (unless already included), and when given a disc, stage it and lift its core
+# Providence 0.1.10 (unless already included), and when given a disc, stage it and lift its core
 # with the pinned Nimbus Lifter (70c9e2c) unless a bundled or supplied core is already present.
 #
 #   powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 [C:\path\to\game.iso]
@@ -18,9 +18,9 @@ New-Item -ItemType Directory -Force $Work | Out-Null
 
 $LlvmMingw = 'llvm-mingw-20261215-ucrt-x86_64'
 $LlvmMingwSha256 = '3a8a99a53ba23f48e8f9c41214e3170a97aeb1b0b7d9dd2eb4e2c514669a2797'
-$EopVersion = '0.1.9'
+$EopVersion = '0.1.10'
 $EopZip = "eye-of-providence-$EopVersion-windows-x86_64"
-$EopZipSha256 = '533dfad07de17bb58196349ac4fbe1be6679ca0eefb6f4de80d03aa25b5e0e7a'
+$EopZipSha256 = '2c49c7a6dc142779c239f0bd98589592f35c357aefe9a222de9190eaf476d413'
 
 function Get-Checked($Url, $File, $Sha256) {
     if (-not (Test-Path $File)) {
