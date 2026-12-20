@@ -91,7 +91,15 @@ if [ -z "$TEX_PACK" ] && [ -f "$WORK/launcher-settings.json" ]; then
 fi
 TEX_ARGS=()
 [ -n "$TEX_PACK" ] && [ -d "$TEX_PACK" ] && TEX_ARGS=(--texture-pack "$TEX_PACK")
+SEED_DIR="${SBK_SHADER_SEED:-}"
+if [ -z "$SEED_DIR" ]; then
+  for d in "$ROOT/shaders" "$ROOT/bin"; do
+    [ -f "$d/initial_pipeline_cache.db" ] && { SEED_DIR="$d"; break; }
+  done
+fi
+SEED_ARGS=()
+[ -n "$SEED_DIR" ] && [ -f "$SEED_DIR/initial_pipeline_cache.db" ] && SEED_ARGS=(--shader-seed "$SEED_DIR")
 mkdir -p "$WORK/saves/$GAME"
-exec "$HOST" --core "$CORE" "${REL_IMAGES[@]}" "${IDLE[@]}" "${TARGET_FPS_ARGS[@]}" "${TEX_ARGS[@]}" \
+exec "$HOST" --core "$CORE" "${REL_IMAGES[@]}" "${IDLE[@]}" "${TARGET_FPS_ARGS[@]}" "${TEX_ARGS[@]}" "${SEED_ARGS[@]}" \
   --disc "$DISC" --eop "$EOP_LIB" \
   --eop-dir "$WORK/eop" --save-dir "$WORK/saves/$GAME" "$@"

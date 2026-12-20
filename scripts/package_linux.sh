@@ -18,12 +18,14 @@ STAGE_BASE="${SBK_PKG_TMP:-$WORK/linux-pkg}"
 OUT=""
 CORES_DIR="${SBK_LINUX_CORES_DIR:-}"
 NIMBUS_RUN="${SBK_NIMBUS_RUN:-}"
+SHADER_SEED="${SBK_SHADER_SEED_DB:-}"
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --out) OUT="$2"; shift 2 ;;
     --cores-dir) CORES_DIR="$2"; shift 2 ;;
     --from-nimbus-run) NIMBUS_RUN="$2"; shift 2 ;;
+    --shader-seed) SHADER_SEED="$2"; shift 2 ;;
     -h|--help)
       sed -n '2,12p' "$0"
       exit 0
@@ -91,6 +93,14 @@ done
 for f in LICENSE LICENSING.md THIRD_PARTY_NOTICES.txt PORTABLE_TOOLCHAIN_NOTICES.txt; do
   [ -f "$EOP_SRC/share/eye-of-providence/$f" ] && cp "$EOP_SRC/share/eye-of-providence/$f" "$APP/$EOP_NAME/share/eye-of-providence/$f"
 done
+
+if [ -n "$SHADER_SEED" ]; then
+  [ -f "$SHADER_SEED" ] || { echo "package_linux.sh: missing shader seed $SHADER_SEED" >&2; exit 1; }
+  echo "== bundling shader pipeline seed ($SHADER_SEED)"
+  mkdir -p "$APP/shaders"
+  cp "$SHADER_SEED" "$APP/shaders/initial_pipeline_cache.db"
+  cp "$SHADER_SEED" "$APP/bin/initial_pipeline_cache.db"
+fi
 
 BUNDLED_CORES=0
 if [ -n "$NIMBUS_RUN" ]; then

@@ -156,6 +156,14 @@ def command(disc_arg=None, extra=()):
             tex_pack = ""
     if "--texture-pack" not in extra and tex_pack and Path(tex_pack).is_dir():
         argv += ["--texture-pack", tex_pack]
+    shader_seed = os.environ.get("SBK_SHADER_SEED", "").strip()
+    if not shader_seed:
+        for cand in (ROOT / "shaders", ROOT / "bin"):
+            if (cand / "initial_pipeline_cache.db").is_file():
+                shader_seed = str(cand)
+                break
+    if "--shader-seed" not in extra and shader_seed and (Path(shader_seed) / "initial_pipeline_cache.db").is_file():
+        argv += ["--shader-seed", shader_seed]
     argv += ["--disc", disc, "--eop", str(eop), "--eop-dir", str(work / "eop"), "--save-dir", str(saves), *extra]
     return argv, None
 
