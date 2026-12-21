@@ -54,6 +54,16 @@ public class GameActivity extends SDLActivity {
         a.add("--eop"); a.add(new File(getApplicationInfo().nativeLibraryDir, "libsagas_live_graphics.so").getPath());
         a.add("--eop-dir"); a.add(new File(work, "eop").getPath());
         a.add("--target-fps"); a.add("GZEE70".equals(game) ? "30" : "60");
+        try {
+            File shaders = ShaderSeed.prepare(getCodeCacheDir(), getString(R.string.shader_seed_digest),
+                    () -> getAssets().open("shaders/" + ShaderSeed.NAME));
+            if (shaders != null) {
+                a.add("--shader-seed"); a.add(shaders.getAbsolutePath());
+            }
+        } catch (java.io.IOException e) {
+            // Storage can fill after installation. Keep the user's normal cache usable.
+            android.util.Log.w("sbk", "Bundled shader seed unavailable. Using device cache.");
+        }
         String pack = getIntent().getStringExtra("texturePack");
         if (pack != null && new File(pack).isDirectory()) {
             a.add("--texture-pack"); a.add(pack);

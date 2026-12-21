@@ -1,7 +1,7 @@
 # Dragon Ball Z: Sagas, Budokai and Budokai 2 · GameCube on the new dev stack
 
 [![License: GPL-3.0-only](https://img.shields.io/badge/License-GPL--3.0--only-blue.svg)](LICENSE)
-[![Release: v0.1.0](https://img.shields.io/badge/Release-v0.1.0%20(Windows%20%2B%20Android)-brightgreen)](https://github.com/thebabyhippo303/SAGAS-BK-BK2-RECOMP-Rebuilt-on-the-new-Dev-Stack-to-feed-the-other-ports-made-with-it-/releases/tag/v0.1.0)
+[![Release: v0.2.0](https://img.shields.io/badge/Release-v0.2.0%20(Linux%20%2B%20Windows%20%2B%20Android)-brightgreen)](https://github.com/thebabyhippo303/SAGAS-BK-BK2-RECOMP-Rebuilt-on-the-new-Dev-Stack-to-feed-the-other-ports-made-with-it-/releases/tag/v0.2.0)
 [![Platforms](https://img.shields.io/badge/Platforms-Linux%20%7C%20Windows%20x64%20%7C%20Android%20arm64-success)](docs/STATUS.md)
 [![Renderer](https://img.shields.io/badge/Renderer-Eye%20of%20Providence%20(Vulkan)-purple)](https://github.com/thebabyhippo303/eye-of-providence)
 [![Lifter](https://img.shields.io/badge/Lifter-Nimbus%20Lifter%2070c9e2c-orange)](https://github.com/thebabyhippo303/Nimbus-Lifter)
@@ -145,15 +145,16 @@ instruction hooks).
 
 ## Linux
 
-With `clang-20` (or `clang`), `cmake`, `ninja`, `python3`, `python3-gi` (GTK 3)
-and a Vulkan driver installed:
+- **Downloadable all-in-one executable ([`sbk-linux-x86_64.run` on Releases](https://github.com/thebabyhippo303/SAGAS-BK-BK2-RECOMP-Rebuilt-on-the-new-Dev-Stack-to-feed-the-other-ports-made-with-it-/releases/tag/v0.2.0)):** standalone Linux x86-64 bundle with the prebuilt host, Eye of Providence `0.1.10`, bundled optimized cores, and pre-baked shader pipeline seed — bring your own supported USA disc (`.iso`, `.gcm`, `.rvz`, `.wia`, `.ciso`, `.nkit.iso`, or `.zip`). Run `chmod +x sbk-linux-x86_64.run && ./sbk-linux-x86_64.run`.
+- **From a git checkout:** with `clang-20` (or `clang`), `cmake`, `ninja`, `python3`, `python3-gi` (GTK 3)
+  and a Vulkan driver installed:
 
 ```bash
 scripts/setup.sh /path/to/game.iso
 scripts/launcher.sh
 ```
 
-`scripts/setup.sh` downloads and verifies Eye of Providence `0.1.7`, builds the
+`scripts/setup.sh` downloads and verifies Eye of Providence `0.1.10`, builds the
 host (`build/sbk-gc`), verifies your USA disc, and lifts + compiles its native
 `-O2` core into `../work/<game id>/ppc/native/<game id>.so` using the pinned
 Nimbus Lifter (`70c9e2c`). You can also lift any of the three games directly
@@ -167,14 +168,8 @@ launcher.
 On Windows 10 or 11 (x64), with [Python 3](https://www.python.org/downloads/windows/) (with Tcl/Tk) and
 [Git](https://git-scm.com/download/win) installed:
 
-- **Downloadable package ([`sbk-windows-x86_64.zip` on Releases](https://github.com/thebabyhippo303/SAGAS-BK-BK2-RECOMP-Rebuilt-on-the-new-Dev-Stack-to-feed-the-other-ports-made-with-it-/releases/tag/v0.1.0), built by `scripts/package_windows.sh` or
-  `scripts\package_windows.ps1`):** bundles the prebuilt host (`app\bin\sbk-gc.exe`), the pinned Eye of Providence
-  `0.1.7` Windows x64 release, the full GPL-3.0 host source, the launcher, and the Nimbus Lifter profiles, with zero
-  game code, discs, cores, or saves. Extract the zip, run `PLAY.cmd`, choose a game and its disc with **Choose disc…**,
-  and click **Set up…** to lift and compile its `.dll` core into `work\<game id>\ppc\native\<game id>.dll` with the
-  pinned Nimbus Lifter (`70c9e2c`) and [LLVM-MinGW](https://github.com/mstorsjo/llvm-mingw) (or place a prebuilt `.dll`
-  core in `work\<game id>\core\`), then click **PLAY**.
-- **From a git checkout:**
+- **Downloadable all-in-one executable ([`sbk-windows-x86_64.exe` on Releases](https://github.com/thebabyhippo303/SAGAS-BK-BK2-RECOMP-Rebuilt-on-the-new-Dev-Stack-to-feed-the-other-ports-made-with-it-/releases/tag/v0.2.0)):** standalone Windows x64 self-extracting executable with the prebuilt host, Eye of Providence `0.1.10`, bundled optimized cores, and pre-baked shader pipeline seed — bring your own supported USA disc, no Python or compiler required. Double-click `sbk-windows-x86_64.exe`, pick a game and your disc with **Choose disc…**, and click **PLAY**.
+- **From a git checkout** (Windows 10/11 x64 with [Python 3](https://www.python.org/downloads/windows/) + Tcl/Tk and [Git](https://git-scm.com/download/win)):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
@@ -192,7 +187,7 @@ with Vulkan is required.
 
 ## Android
 
-### Playing with the bundled app
+### Playing with the bundled app ([`sbk.apk` on Releases](https://github.com/thebabyhippo303/SAGAS-BK-BK2-RECOMP-Rebuilt-on-the-new-Dev-Stack-to-feed-the-other-ports-made-with-it-/releases/tag/v0.2.0))
 
 Choose a game and tap **Choose disc…** to link your own supported USA ISO, GCM or NKit ISO.
 The all-in-one APK includes the three optimized cores and Eye of Providence 0.1.10.

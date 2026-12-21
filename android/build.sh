@@ -8,6 +8,8 @@
 # Set SBK_24_APK to the original arm64 Nimbus 2.4 APK to include all three
 # approved cores. The launcher then needs only the player's disc.
 # An explicit but empty or invalid input must never produce a DIY package.
+# Optional SBK_SHADER_SEED points to initial_pipeline_cache.db.
+# SBK_SHADER_SEED_SHA256 pins its digest for repeatable release builds.
 #
 # Environment: ANDROID_NDK (r29), ANDROID_BUILD_TOOLS (aapt2, d8, zipalign, apksigner: build-tools 35),
 # ANDROID_JAR (android.jar of API 35), JAVA_HOME (JDK 17 or later),
@@ -55,10 +57,12 @@ echo "== disc and texture import checks"
 mkdir -p "$B/tests"
 "$JAVA_HOME/bin/javac" --release 11 -encoding UTF-8 -d "$B/tests" \
   "$ROOT/android/app/java/org/nimbusrecomp/sbk/Disc.java" "$ROOT/android/tests/DiscTest.java" \
-  "$ROOT/android/app/java/org/nimbusrecomp/sbk/TexturePack.java" "$ROOT/android/tests/TexturePackTest.java"
+  "$ROOT/android/app/java/org/nimbusrecomp/sbk/TexturePack.java" "$ROOT/android/tests/TexturePackTest.java" \
+  "$ROOT/android/app/java/org/nimbusrecomp/sbk/ShaderSeed.java" "$ROOT/android/tests/ShaderSeedTest.java"
 "$JAVA_HOME/bin/java" -cp "$B/tests" org.nimbusrecomp.sbk.DiscTest
 "$JAVA_HOME/bin/java" -cp "$B/tests" org.nimbusrecomp.sbk.TexturePackTest "$ROOT/android/app/icon.png"
 
+"$JAVA_HOME/bin/java" -cp "$B/tests" org.nimbusrecomp.sbk.ShaderSeedTest
 echo "== resources and Java"
 RES="$B/res"
 rm -rf "$RES" "$B/java" "$B/classes" && mkdir -p "$RES/values" "$RES/mipmap-xxhdpi" "$B/classes"
@@ -103,6 +107,43 @@ if source is not None:
                 sys.exit(f"{name} does not match the approved 2.4 Android core")
             print(f"{name} verified")
 r = ET.Element("resources")
+seed = os.environ.get("SBK_SHADER_SEED")
+pin = os.environ.get("SBK_SHADER_SEED_SHA256")
+if pin and not seed:
+    sys.exit("Set SBK_SHADER_SEED when providing its digest")
+fingerprint = ""
+if seed is not None:
+    import sqlite3
+    path = Path(seed)
+    if not path.is_file() or path.stat().st_size > 64 << 20:
+        sys.exit("SBK_SHADER_SEED must be a small, finalized Aurora database")
+    payload = path.read_bytes()
+    fingerprint = hashlib.sha256(payload).hexdigest()
+    if pin and fingerprint != pin.lower():
+        sys.exit("Shader seed SHA-256 mismatch")
+    # Validate the exact copy being packaged. No live cache or SQLite sidecar is shipped.
+    asset = libs.parents[1] / "assets" / "shaders" / "initial_pipeline_cache.db"
+    asset.parent.mkdir(parents=True, exist_ok=True)
+    asset.write_bytes(payload)
+    db = sqlite3.connect(asset.resolve().as_uri() + "?mode=ro&immutable=1", uri=True)
+    try:
+        db.execute("PRAGMA trusted_schema=OFF")
+        if db.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
+            sys.exit("Invalid shader seed database")
+        if db.execute("SELECT value FROM aurora_schema").fetchall() != [(1,)]:
+            sys.exit("Unsupported Aurora shader seed schema")
+        if set(db.execute("SELECT name FROM sqlite_master WHERE type='table'")) != {("aurora_schema",),("pipeline_cache",)}:
+            sys.exit("Unexpected table in shader seed")
+        counts = list(db.execute("SELECT type,config_version,config_size,length(config),count(*) "
+                                  "FROM pipeline_cache GROUP BY 1,2,3,4"))
+        if not any(t == 3 for t, *_ in counts) or any(
+                (t, v, n) not in {(3,20,876), (0,2,12), (4,2,16)} or n != size
+                for t, v, n, size, count in counts):
+            sys.exit("Shader seed contains incompatible pipeline descriptions")
+        print("Verified shader seed:", sum(row[-1] for row in counts), "pipelines")
+    finally:
+        db.close()
+ET.SubElement(r, "string", name="shader_seed_digest").text = fingerprint
 ET.SubElement(r, "bool", name="bundled_cores").text = "true" if source is not None else "false"
 ET.SubElement(r, "string", name="eop_version").text = sys.argv[4]
 # The LAN handshake includes the same per-game idle option as the desktop.
@@ -132,7 +173,12 @@ mapfile -d "" -t classes < <(find "$B/classes" -name '*.class' -print0)
 
 echo "== APK"
 cp "$B/base.apk" "$B/unsigned.apk"
-(cd "$B" && zip -qj unsigned.apk classes.dex && cd apk && zip -qr ../unsigned.apk lib)
+(cd "$B" && zip -qj unsigned.apk classes.dex && cd apk
+  zip -qr ../unsigned.apk lib
+  if [ -f assets/shaders/initial_pipeline_cache.db ]; then
+    zip -q ../unsigned.apk assets/shaders/initial_pipeline_cache.db
+  fi
+)
 "$ANDROID_BUILD_TOOLS/zipalign" -f -P 16 4 "$B/unsigned.apk" "$B/aligned.apk"
 if [ ! -f "$KEYSTORE" ]; then
   echo "android/build.sh: no signing key yet: making $KEYSTORE (keep it: updates must be signed with the same key)"
@@ -146,4 +192,7 @@ fi
 for lib in "$LIBS"/*.so; do
   unzip -p "$OUT/sbk.apk" "lib/arm64-v8a/${lib##*/}" | cmp - "$lib"
 done
+if [ -n "${SBK_SHADER_SEED:-}" ]; then
+  unzip -p "$OUT/sbk.apk" assets/shaders/initial_pipeline_cache.db | cmp - "$SBK_SHADER_SEED"
+fi
 ls -lh "$OUT/sbk.apk"
