@@ -43,3 +43,16 @@ the GameCube cores these three games already had run on this host unchanged:
 
 No disc, executable, lifted code, core, save or renderer cache. Those are made
 from your own discs and stay in `../work`. No emulator code is used.
+
+## Finished programs, version 0.3.2
+
+| System | File | SHA-256 |
+| :--- | :--- | :--- |
+| Linux x86-64 | `sbk-linux-x86_64.run` | `6a2bd9a616a33c33a230dec36b0bda91b7591f4220f8986e60d2bbf155a82ce0` |
+| Windows x64 | `sbk-windows-x86_64.exe` | `8bbf53c0a163f5897d940adbe38ffc7bc0b7c14d518ee6be073a157eadea4b14` |
+| Android arm64 | `sbk-android-arm64.apk` | `ed9e74683de9e714bae906945f78cbb7be692b448d9dd0fd24a436ac2bb77a77` |
+
+- **Host:** https://github.com/thebabyhippo303/Kami-No-Shinden (`5edcd97a8040bb4d02544514998df20b15785244`)
+- **Renderer:** https://github.com/thebabyhippo303/eye-of-providence (`v0.1.21`)
+- **Lifter:** https://github.com/thebabyhippo303/Nimbus-Lifter (`3afce85e80091062fe991789825548c9d95c1408`)
+- **Bundled shader seed:** `initial_pipeline_cache.db` (383 verified Aurora pipelines precompiled at startup)
