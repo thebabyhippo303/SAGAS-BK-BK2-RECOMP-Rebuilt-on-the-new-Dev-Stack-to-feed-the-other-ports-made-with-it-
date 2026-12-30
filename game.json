@@ -1,0 +1,62 @@
+{
+  "title": "Dragon Ball Z: Sagas, Budokai & Budokai 2",
+  "slug": "sbk",
+  "version": "0.3.3",
+  "android_package": "org.nimbusrecomp.sbk",
+  "games": [
+    {
+      "id": "GZEE70",
+      "title": "Dragon Ball Z: Sagas",
+      "console": "gc",
+      "main_dol_sha256": "eaa4457d9c67647ce6901aecf3bc53681b12bc44b7c09532145d4f1b064efdf1",
+      "target_fps": 0,
+      "idle": "",
+      "lift": {
+        "folder": "lift/GZEE70",
+        "options": [
+          "--pipeline",
+          "chain",
+          "--opt",
+          "O2"
+        ],
+        "disc_files": []
+      }
+    },
+    {
+      "id": "GD7E70",
+      "title": "Dragon Ball Z: Budokai",
+      "console": "gc",
+      "main_dol_sha256": "0a18b011bfa636664932fbdeb1677fa5c6af660d298f2f0c6eeb9294252962cd",
+      "target_fps": 0,
+      "idle": "",
+      "lift": {
+        "folder": "lift/GD7E70",
+        "options": [
+          "--pipeline",
+          "chain",
+          "--opt",
+          "O2"
+        ],
+        "disc_files": []
+      }
+    },
+    {
+      "id": "GZ3E70",
+      "title": "Dragon Ball Z: Budokai 2",
+      "console": "gc",
+      "main_dol_sha256": "e8940f32d9e91a34a0b4d7c3e67c1467bfd52f49ad8d9f476a516adbf3cebe17",
+      "target_fps": 0,
+      "idle": "",
+      "lift": {
+        "folder": "lift/GZ3E70",
+        "options": [
+          "--pipeline",
+          "chain",
+          "--opt",
+          "O2"
+        ],
+        "disc_files": []
+      }
+    }
+  ]
+}

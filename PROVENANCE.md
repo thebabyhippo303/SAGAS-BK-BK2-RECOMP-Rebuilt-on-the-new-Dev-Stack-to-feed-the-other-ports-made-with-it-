@@ -1,58 +1,41 @@
 # Provenance
 
-Everything in this repository is GPL-3.0-only unless a file says otherwise.
+## Game input (not in this repository)
 
-## Started from
+- Dragon Ball Z: Sagas, GameCube `GZEE70`, SHA-256 of `main.dol`: `eaa4457d9c67647ce6901aecf3bc53681b12bc44b7c09532145d4f1b064efdf1`
+- Dragon Ball Z: Budokai, GameCube `GD7E70`, SHA-256 of `main.dol`: `0a18b011bfa636664932fbdeb1677fa5c6af660d298f2f0c6eeb9294252962cd`
+- Dragon Ball Z: Budokai 2, GameCube `GZ3E70`, SHA-256 of `main.dol`: `e8940f32d9e91a34a0b4d7c3e67c1467bfd52f49ad8d9f476a516adbf3cebe17`
 
-- **Darkened Skye GameCube port** (same owner, GPL-3.0-only,
-  https://github.com/thebabyhippo303/Darkened-Sky-Recomp-Bring-Up) at
-  `88dfc99ca86d01b7851383b93e0ac6dc58112136`: the host (`host/`), scripts,
-  launcher, tests and build files, renamed (`sbk-gc`, `SBK_*` switches,
-  `scripts/sbkdisc.py`). Its own provenance carries over with the files: it
-  started from the Finding Nemo port, which came down the line BIONICLE Heroes
-  → Power Rangers: Dino Thunder → Yu-Gi-Oh! The Falsebound Kingdom → Harvest
-  Moon: A Wonderful Life → Super Mario Sunshine → Beyblade VForce (Hashi
-  components in `third_party/hashi`, the DejaVu font for the IPL ROM
-  font).
-- **Not carried over:** that port's lift profile, its Direct GX descriptor,
-  its disc identity and its screenshots, which belong to that game.
+`build.py` checks the game ID and `main.dol` before it uses a disc.
 
-## Hashi
-
-`third_party/hashi` holds Hashi components (`gc-dev`: memory card, DTK, SRAM;
-`gc-cheats`). Upstream, https://github.com/thebabyhippo303/hashi-lib, is now
-licensed GPL-3.0 (its `LICENSE` at `5759a7031c9cbeef36b8af0333ca1bca4ca06981`,
-copied to `third_party/hashi/LICENSE`); its source files still carry the MIT SPDX
-header they had, as the copies here do.
-
-## From the Nimbus 2.4 GameCube host (same owner)
-
-Adapted into `host/gc_host.cpp` and released here under GPL-3.0-only, so that
-the GameCube cores these three games already had run on this host unchanged:
-
-- **Fastmem** (namespace `fm`): the guest-memory window at the core's
-  `sagas_fastmem_base`, the shared mapping of guest RAM and the VMEM window, and
-  the SIGSEGV handler that decodes a faulting access and completes it through
-  the core's slow path, falling back to the core's exception table.
-- **System instructions** a core hands back (`instruction_fallback`): cache and
-  sync instructions, `mfspr`/`mtspr`, `mftb`, `mfmsr`/`mtmsr`, the segment
-  registers and `dcbz`. Unknown instructions stay a loud stop here, where the
-  2.4 host logged them.
-
-## Not in this repository
-
-No disc, executable, lifted code, core, save or renderer cache. Those are made
-from your own discs and stay in `../work`. No emulator code is used.
-
-## Finished programs, version 0.3.2
+## Finished programs, version 0.3.3
 
 | System | File | SHA-256 |
 | :--- | :--- | :--- |
-| Linux x86-64 | `sbk-linux-x86_64.run` | `6a2bd9a616a33c33a230dec36b0bda91b7591f4220f8986e60d2bbf155a82ce0` |
-| Windows x64 | `sbk-windows-x86_64.exe` | `8bbf53c0a163f5897d940adbe38ffc7bc0b7c14d518ee6be073a157eadea4b14` |
-| Android arm64 | `sbk-android-arm64.apk` | `ed9e74683de9e714bae906945f78cbb7be692b448d9dd0fd24a436ac2bb77a77` |
+| Linux x86-64 | `sbk-linux-x86_64.run` | `58ad6889290b31ff3e8d7beabafe1aed466edfcb9414ec559526a9c533de0202` |
+| Windows x64 | `sbk-windows-x86_64.exe` | `9eef8ad20c29b8ddd49a609baa323c87724fc3d14295907a4cb409b43dc5e0fa` |
+| Android arm64 | `sbk-android-arm64.apk` | `2e3a61ccdc868b01c29281e514b39e055ce98f33ef284a8a801bb30890ba69b2` |
 
-- **Host:** https://github.com/thebabyhippo303/Kami-No-Shinden (`5edcd97a8040bb4d02544514998df20b15785244`)
-- **Renderer:** https://github.com/thebabyhippo303/eye-of-providence (`v0.1.21`)
-- **Lifter:** https://github.com/thebabyhippo303/Nimbus-Lifter (`3afce85e80091062fe991789825548c9d95c1408`)
-- **Bundled shader seed:** `initial_pipeline_cache.db` (383 verified Aurora pipelines precompiled at startup)
+These record how the programs were made. They don't say how far the game has been played.
+
+## Parts fetched when building
+
+| Part | Source | Revision |
+| :--- | :--- | :--- |
+| Host | https://github.com/thebabyhippo303/Kami-No-Shinden | `5edcd97a8040bb4d02544514998df20b15785244` |
+| Renderer | https://github.com/thebabyhippo303/eye-of-providence | `v0.1.24` |
+| Lifter | https://github.com/thebabyhippo303/Nimbus-Lifter | `66c75eb4c045be1be1324e05ce33ac24fa9ce8c0` |
+| SDL 3.4.10 | https://github.com/libsdl-org/SDL | `12b34280415ec8418c864408b93d008a20a6530687ee613d60bfbd20411f2785` (archive SHA-256) |
+
+## Third-party files in this repository
+
+| File | What it is | License |
+| :--- | :--- | :--- |
+| `launcher/src/stb_truetype.h` | Font drawing, by Sean Barrett | MIT or Unlicense |
+| `launcher/src/tnrp_fonts.inc` | The Lato font, by Łukasz Dziedzic | OFL-1.1 |
+| `launcher/import/src/launcher/vendor/zstd` | zstd, for compressed discs and the program's own package, by Meta Platforms, Inc. and affiliates | BSD-3-Clause |
+| `launcher/import/src/launcher/vendor/lzma` | LZMA SDK, for 7z archives and compressed discs, by Igor Pavlov | LZMA-SDK-9.22 |
+| `launcher/import/src/launcher/vendor/bzip2` | bzip2, for compressed discs, by Julian R Seward | bzip2-1.0.6 |
+| `launcher/import/src/third_party/unrar` | UnRAR 7.3.2, opens RAR archives. It may not be used to make a RAR archiver, by Alexander Roshal | LicenseRef-UnRAR |
+
+The icons are drawn by a program from the game's name and code. They contain no game art.

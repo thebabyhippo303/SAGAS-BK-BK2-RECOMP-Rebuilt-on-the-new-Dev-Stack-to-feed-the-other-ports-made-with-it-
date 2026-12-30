@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name" translatable="false">Dragon Ball Z: Sagas, Budokai &amp; Budokai 2</string>
+  <string name="shader_seed_digest" translatable="false" />
+  <string name="eop_version" translatable="false">v0.1.24</string>
+  <string name="kami_version" translatable="false">main @ 5edcd97</string>
+  <string-array name="game_ids" translatable="false">
+    <item>GZEE70</item>
+    <item>GD7E70</item>
+    <item>GZ3E70</item>
+  </string-array>
+  <string-array name="game_titles" translatable="false">
+    <item>Dragon Ball Z: Sagas</item>
+    <item>Dragon Ball Z: Budokai</item>
+    <item>Dragon Ball Z: Budokai 2</item>
+  </string-array>
+  <string-array name="game_dols" translatable="false">
+    <item>eaa4457d9c67647ce6901aecf3bc53681b12bc44b7c09532145d4f1b064efdf1</item>
+    <item>0a18b011bfa636664932fbdeb1677fa5c6af660d298f2f0c6eeb9294252962cd</item>
+    <item>e8940f32d9e91a34a0b4d7c3e67c1467bfd52f49ad8d9f476a516adbf3cebe17</item>
+  </string-array>
+  <string-array name="game_rels" translatable="false">
+    <item />
+    <item />
+    <item />
+  </string-array>
+  <string-array name="game_idles" translatable="false">
+    <item />
+    <item />
+    <item />
+  </string-array>
+  <string-array name="game_shader_seeds" translatable="false">
+    <item />
+    <item />
+    <item />
+  </string-array>
+  <integer-array name="game_fps" translatable="false">
+    <item>0</item>
+    <item>0</item>
+    <item>0</item>
+  </integer-array>
+</resources>

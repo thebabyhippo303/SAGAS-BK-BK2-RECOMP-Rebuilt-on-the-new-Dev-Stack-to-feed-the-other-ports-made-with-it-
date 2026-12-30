@@ -1,11 +1,11 @@
 # Dragon Ball Z: Sagas, Budokai and Budokai 2 · GameCube on the new dev stack
 
 [![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
-[![Release: v0.3.2](https://img.shields.io/badge/Release-v0.3.2%20(Linux%20%2B%20Windows%20%2B%20Android)-brightgreen)](https://github.com/thebabyhippo303/SAGAS-BK-BK2-RECOMP-Rebuilt-on-the-new-Dev-Stack-to-feed-the-other-ports-made-with-it-/releases/tag/v0.3.2)
+[![Release: v0.3.3](https://img.shields.io/badge/Release-v0.3.3%20(Linux%20%2B%20Windows%20%2B%20Android)-brightgreen)](https://github.com/thebabyhippo303/SAGAS-BK-BK2-RECOMP-Rebuilt-on-the-new-Dev-Stack-to-feed-the-other-ports-made-with-it-/releases/tag/v0.3.3)
 [![Platform](https://img.shields.io/badge/platform-Linux%20x86--64%20%7C%20Windows%2011%20x64%20%7C%20Android%20arm64-2f81f7.svg)](docs/STATUS.md)
 [![Host: Kami-No-Shinden](https://img.shields.io/badge/host-Kami--No--Shinden%205edcd97-8957e5.svg)](https://github.com/thebabyhippo303/Kami-No-Shinden)
-[![Lifter: Nimbus Lifter](https://img.shields.io/badge/lifter-Nimbus%20Lifter%2070c9e2c-d29922.svg)](https://github.com/thebabyhippo303/Nimbus-Lifter)
-[![Renderer: Eye of Providence](https://img.shields.io/badge/renderer-Eye%20of%20Providence%20v0.1.21-0e8a16.svg)](https://github.com/thebabyhippo303/eye-of-providence)
+[![Lifter: Nimbus Lifter](https://img.shields.io/badge/lifter-Nimbus%20Lifter%2066c75eb-d29922.svg)](https://github.com/thebabyhippo303/Nimbus-Lifter)
+[![Renderer: Eye of Providence](https://img.shields.io/badge/renderer-Eye%20of%20Providence%20v0.1.24-0e8a16.svg)](https://github.com/thebabyhippo303/eye-of-providence)
 [![Multiplayer](https://img.shields.io/badge/multiplayer-Local%202P%20%2B%20UDP%20LAN%20lockstep-8957e5.svg)](#playing-together)
 [![Visit nimbusrecomp.org](https://img.shields.io/badge/web-nimbusrecomp.org-ff69b4.svg)](https://nimbusrecomp.org)
 
@@ -40,13 +40,22 @@ and interrupts, pads, memory cards, disc streaming, and audio DSP work. There
 is no emulator, no interpreter, and no fallback path: an unknown address,
 register, instruction, or DSP command is a loud stop that names itself.
 
-> **Status (`v0.3.2`):** Released across **Linux x86-64**, **Windows x64**, and **Android arm64** on [`Kami-No-Shinden 5edcd97`](https://github.com/thebabyhippo303/Kami-No-Shinden), **Eye of Providence `v0.1.21`**, and the public Nimbus Lifter (`70c9e2c`) — with a pre-boot loading screen, pre-warmed `383/383` shader pipelines (`0` mid-game shader/pipeline compiles in live runs), HD texture pack support, native 30/60 FPS telemetry HUD, live speed selector, redesigned Android GameCube touch controls, **Local 2 Players**, and **cross-platform LAN lockstep** (Linux ↔ Android, Windows ↔ Android, and Linux ↔ Windows verified with 0 desyncs). There is no online relay, lobby, or friend system: nothing leaves your local network. See [`docs/STATUS.md`](docs/STATUS.md) for the full bring-up and verification log.
+> **Status (`v0.3.3`):** Released across **Linux x86-64**, **Windows x64**, and **Android arm64** on [`Kami-No-Shinden 5edcd97`](https://github.com/thebabyhippo303/Kami-No-Shinden), **Eye of Providence `v0.1.24`**, and the public Nimbus Lifter (`70c9e2c`) — with a pre-boot loading screen, pre-warmed `383/383` shader pipelines (`0` mid-game shader/pipeline compiles in live runs), HD texture pack support, native 30/60 FPS telemetry HUD, live speed selector, redesigned Android GameCube touch controls, **Local 2 Players**, and **cross-platform LAN lockstep** (Linux ↔ Android, Windows ↔ Android, and Linux ↔ Windows verified with 0 desyncs). There is no online relay, lobby, or friend system: nothing leaves your local network. See [`docs/STATUS.md`](docs/STATUS.md) for the full bring-up and verification log.
 
 ---
 
 ## Screenshots
 
-### Gameplay (lifted natively with public Nimbus Lifter `70c9e2c` + Eye of Providence)
+### Real-Time AI (A.P.I.S)
+
+Eye of Providence `v0.1.24` integrates **[A.P.I.S — Asynchronous Pyramid Inference Shaders](https://github.com/thebabyhippo303/A.P.I.S-Asynchronous-Pyramid-Inference-Shaders)** for zero-stall real-time 4× texture upscaling directly on the GPU:
+
+- **APIS Scout V2.1 (4×):** lightweight embedded real-time upscaler (~380K folded FP16 parameters) tailored for handhelds, iGPUs, and everyday GPUs.
+- **APIS Worker V2 (4×):** higher-quality embedded real-time upscaler (~4.09M folded FP16 parameters) tailored for discrete GPUs.
+- **Async off-thread compute & HD-pack lock:** runs on a dedicated worker thread and secondary GPU device so gameplay holds target frame rate without stalls. Press **`F9`** (or open **`F1` → AI**) to cycle **Off → Scout V2.1 → Worker V2 → Off**. When an HD texture pack is loaded, live AI locks off automatically (`Off (HD pack loaded)`).
+- **Alpha & format accuracy:** preserves specular/matte alpha masks, dual-IA8 alpha pairing, tiled Wrap/Mirror borders, and skips streaming FMV frames cleanly. See the [A.P.I.S repository](https://github.com/thebabyhippo303/A.P.I.S-Asynchronous-Pyramid-Inference-Shaders) for architecture details, visual comparisons, the technical write-up, and Pack Forge releases.
+
+## Gameplay (lifted natively with public Nimbus Lifter `70c9e2c` + Eye of Providence)
 
 | Dragon Ball Z: Budokai 2 (`GZ3E70`) | Dragon Ball Z: Budokai (`GD7E70`) | Dragon Ball Z: Sagas (`GZEE70`) |
 | :---: | :---: | :---: |
@@ -147,7 +156,7 @@ instruction hooks).
 
 ## Linux
 
-- **Downloadable launcher ([`sbk-linux-x86_64.run` on Releases](https://github.com/thebabyhippo303/SAGAS-BK-BK2-RECOMP-Rebuilt-on-the-new-Dev-Stack-to-feed-the-other-ports-made-with-it-/releases/tag/v0.3.2)):** standalone Linux x86-64 app with Eye of Providence `v0.1.21`, pre-boot loading screen, and pre-warmed `383/383` shader pipelines — bring your own supported USA disc (`.iso`, `.gcm`, `.rvz`, `.wia`, `.ciso`, `.nkit.iso`, or `.zip`). Run `chmod +x sbk-linux-x86_64.run && ./sbk-linux-x86_64.run`.
+- **Downloadable launcher ([`sbk-linux-x86_64.run` on Releases](https://github.com/thebabyhippo303/SAGAS-BK-BK2-RECOMP-Rebuilt-on-the-new-Dev-Stack-to-feed-the-other-ports-made-with-it-/releases/tag/v0.3.3)):** standalone Linux x86-64 app with Eye of Providence `v0.1.24`, pre-boot loading screen, and pre-warmed `383/383` shader pipelines — bring your own supported USA disc (`.iso`, `.gcm`, `.rvz`, `.wia`, `.ciso`, `.nkit.iso`, or `.zip`). Run `chmod +x sbk-linux-x86_64.run && ./sbk-linux-x86_64.run`.
 - **From a git checkout:** with `clang-20` (or `clang`), `cmake`, `ninja`, `python3`, `python3-gi` (GTK 3)
   and a Vulkan driver installed:
 
@@ -156,7 +165,7 @@ scripts/setup.sh /path/to/game.iso
 scripts/launcher.sh
 ```
 
-`scripts/setup.sh` downloads and verifies Eye of Providence `v0.1.21`, builds the
+`scripts/setup.sh` downloads and verifies Eye of Providence `v0.1.24`, builds the
 host (`build/kami-gc`), verifies your USA disc, and lifts + compiles its native
 `-O2` core into `../work/<game id>/ppc/native/<game id>.so` using the pinned
 Nimbus Lifter (`70c9e2c`). You can also lift any of the three games directly
@@ -170,7 +179,7 @@ launcher.
 On Windows 10 or 11 (x64), with [Python 3](https://www.python.org/downloads/windows/) (with Tcl/Tk) and
 [Git](https://git-scm.com/download/win) installed:
 
-- **Downloadable launcher ([`sbk-windows-x86_64.exe` on Releases](https://github.com/thebabyhippo303/SAGAS-BK-BK2-RECOMP-Rebuilt-on-the-new-Dev-Stack-to-feed-the-other-ports-made-with-it-/releases/tag/v0.3.2)):** standalone Windows x64 app with Eye of Providence `v0.1.21`, pre-boot loading screen, and pre-warmed `383/383` shader pipelines — bring your own supported USA disc, no Python or extra setup required. Double-click `sbk-windows-x86_64.exe`, pick a game and your disc with **Choose disc…**, and click **PLAY**.
+- **Downloadable launcher ([`sbk-windows-x86_64.exe` on Releases](https://github.com/thebabyhippo303/SAGAS-BK-BK2-RECOMP-Rebuilt-on-the-new-Dev-Stack-to-feed-the-other-ports-made-with-it-/releases/tag/v0.3.3)):** standalone Windows x64 app with Eye of Providence `v0.1.24`, pre-boot loading screen, and pre-warmed `383/383` shader pipelines — bring your own supported USA disc, no Python or extra setup required. Double-click `sbk-windows-x86_64.exe`, pick a game and your disc with **Choose disc…**, and click **PLAY**.
 - **From a git checkout** (Windows 10/11 x64 with [Python 3](https://www.python.org/downloads/windows/) + Tcl/Tk and [Git](https://git-scm.com/download/win)):
 
 ```powershell
@@ -189,10 +198,10 @@ with Vulkan is required.
 
 ## Android
 
-### Prebuilt app ([`sbk-android-arm64.apk` on Releases](https://github.com/thebabyhippo303/SAGAS-BK-BK2-RECOMP-Rebuilt-on-the-new-Dev-Stack-to-feed-the-other-ports-made-with-it-/releases/tag/v0.3.2))
+### Prebuilt app ([`sbk-android-arm64.apk` on Releases](https://github.com/thebabyhippo303/SAGAS-BK-BK2-RECOMP-Rebuilt-on-the-new-Dev-Stack-to-feed-the-other-ports-made-with-it-/releases/tag/v0.3.3))
 
 Choose a game and tap **Choose disc…** to link your own supported USA ISO, GCM or NKit ISO.
-Powered by Eye of Providence `v0.1.21` with pre-warmed `383/383` shader pipelines and redesigned GameCube touch controls.
+Powered by Eye of Providence `v0.1.24` with pre-warmed `383/383` shader pipelines and redesigned GameCube touch controls.
 The disc stays in place. Pick **PLAY**, **LOCAL 2 PLAYERS**, **HOST ON LAN** or **JOIN ON LAN**.
 
 **HD textures…** accepts an Android texture ZIP or an extracted pack folder. The app imports
