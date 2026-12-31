@@ -1,7 +1,7 @@
 {
   "title": "Dragon Ball Z: Sagas, Budokai & Budokai 2",
   "slug": "sbk",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "android_package": "org.nimbusrecomp.sbk",
   "games": [
     {
