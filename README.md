@@ -131,7 +131,7 @@ The overlay counts frames rendered by the game. The display refresh rate is a se
 <details>
 <summary>Build, test conditions and all 15 readings</summary>
 
-SBK Android 0.2.0 candidate (`6ab56632`), Kami-No-Shinden 6d4b543`, Eye of Providence 0.1.9.
+SBK Android 0.2.0 candidate (`6ab56632`), Kami-No-Shinden 5edcd97`, Eye of Providence 0.1.9.
 The handheld was plugged in. CPU clusters reported 1.42–1.80, 2.15–2.42 and 2.84 GHz.
 Screen recording was off. The samples exclude menus, movies, transitions and background media scans.
 They are spot readings from these scenes. Results elsewhere in a game can vary.
