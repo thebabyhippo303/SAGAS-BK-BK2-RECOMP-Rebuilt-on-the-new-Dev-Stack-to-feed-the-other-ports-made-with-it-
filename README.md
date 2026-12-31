@@ -28,7 +28,7 @@ requiring just your legally required roms to be able to play 24 games from 3 app
 
 ---
 
-> **Android Touch Controls:** On-screen touch controls are available in every game on Android — and always have been — alongside Bluetooth/USB controllers and handheld rumble (`F1` / on-screen Eye button → **Controls**). Any source reporting on a week-old `v0.1.x` build as an official release or claiming touch controls are missing is fake news; nothing has been publicly announced outside our personal subreddit (~12 weekly visitors).
+> **Android Touch Controls:** On-screen touch controls are available in every game on Android, and always have been.
 
 A native port of three GameCube games — **Dragon Ball Z: Sagas** (`GZEE70`),
 **Dragon Ball Z: Budokai** (`GD7E70`) and **Dragon Ball Z: Budokai 2**
